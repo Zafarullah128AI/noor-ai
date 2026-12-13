@@ -98,12 +98,77 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
             "color": brain.MOODS[state["mood"]]["color"]}
 
 
+# Stonic jaisi soft emotional awaz: Gemini native TTS (wahi key, free tier)
+GEMINI_VOICES = {"female": "Achernar", "male": "Puck"}  # Achernar=soft, Puck=friendly
+TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
+MOOD_STYLE = {
+    "normal": "warm and friendly",
+    "pyar": "soft, loving and caring, with gentle emotion",
+    "khush": "happy and excited, smiling while speaking",
+    "samjhana": "patient and gentle, like a kind teacher explaining",
+    "naraz": "mildly annoyed but caring, like a close friend scolding softly",
+    "mazahiya": "playful and teasing, with a light laugh in the voice",
+    "fikarmand": "concerned and tender, worried about the listener",
+}
+
+
+def gemini_tts(text: str, voice: str, mood: str) -> bytes | None:
+    """Gemini TTS se WAV audio. Fail ho to None (edge-tts fallback chalega)."""
+    import base64
+    import wave
+
+    import requests as rq
+
+    key = os.getenv("GEMINI_API_KEY", "")
+    if not key:
+        return None
+    style = MOOD_STYLE.get(mood, MOOD_STYLE["normal"])
+    prompt = (
+        f"Speak in a {style} tone, in a natural Pakistani Urdu accent. "
+        f"The text is Roman Urdu mixed with English — pronounce it exactly like a "
+        f"Pakistani person speaking Roman Urdu naturally, with real emotion:\n\n{text}"
+    )
+    for model in TTS_MODELS:
+        try:
+            r = rq.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "responseModalities": ["AUDIO"],
+                        "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+                    },
+                },
+                timeout=40,
+            )
+            if not r.ok:
+                continue
+            part = r.json()["candidates"][0]["content"]["parts"][0]
+            pcm = base64.b64decode(part["inlineData"]["data"])
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(24000)
+                w.writeframes(pcm)
+            return buf.getvalue()
+        except Exception:
+            continue
+    return None
+
+
 @app.post("/tts")
 async def tts(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     check_pin(x_noor_pin)
+    # Pehle Gemini emotional voice, fail ho to edge-tts
+    audio = await asyncio.to_thread(
+        gemini_tts, inp.text, GEMINI_VOICES.get(inp.voice, "Achernar"), inp.mood)
+    if audio:
+        return StreamingResponse(io.BytesIO(audio), media_type="audio/wav")
+
     voice = VOICES.get(inp.voice, VOICES["female"])
     style = brain.MOODS.get(inp.mood, brain.MOODS["normal"])
-    buf = io.BytesIO()
 
     async def gen():
         comm = edge_tts.Communicate(inp.text, voice,

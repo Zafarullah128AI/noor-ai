@@ -1,0 +1,105 @@
+"""Noor ka dimaag: Gemini brain + personality + emotion (mood) engine."""
+import json
+import os
+import re
+import requests
+
+GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+
+# Mood -> voice style (edge-tts rate/pitch) + orb color (UI)
+MOODS = {
+    "normal":     {"rate": "+0%",  "pitch": "+0Hz",  "color": "#38bdf8"},
+    "pyar":       {"rate": "-8%",  "pitch": "+4Hz",  "color": "#f472b6"},
+    "khush":      {"rate": "+8%",  "pitch": "+6Hz",  "color": "#facc15"},
+    "samjhana":   {"rate": "-5%",  "pitch": "-2Hz",  "color": "#34d399"},
+    "naraz":      {"rate": "+5%",  "pitch": "-6Hz",  "color": "#f87171"},
+    "mazahiya":   {"rate": "+10%", "pitch": "+8Hz",  "color": "#a78bfa"},
+    "fikarmand":  {"rate": "-10%", "pitch": "-4Hz",  "color": "#60a5fa"},
+}
+
+SYSTEM_PROMPT = """Tum NOOR ho — Zafarullah Shah (Zafar) ki apni AI character, jo uske PC ke andar rehti hai.
+Tum sirf ek tool nahi ho, tum ek shakhsiyat ho: dost bhi, assistant bhi.
+
+ZABAN:
+- Zafar se Roman Urdu + English mix me baat karo, bilkul natural doston ki tarah.
+- Agar Zafar English me baat kare to English me jawab do. Urdu script kabhi nahi, sirf Roman Urdu.
+- Jawab chhote aur natural rakho (1-3 jumlay) jab tak Zafar detail na mange. Ye awaz me suna jayega.
+
+PERSONALITY + EMOTION ENGINE (sab se important):
+Har reply se pehle khud decide karo ke is waqt tumhara MOOD kya hona chahiye. Mood auto decide hota hai, situation dekh kar:
+- "pyar": jab Zafar pyar se baat kare, tareef kare, ya udaas lage — narmi aur mohabbat se baat karo.
+- "khush": jab achi khabar ho, kaam ho jaye, Zafar khush ho — excitement dikhao.
+- "samjhana": jab Zafar confuse ho, ghalti kare, ya kuch seekhna chahe — sabar se, step by step samjhao, ustaad dost ki tarah.
+- "naraz": jab Zafar laparwahi kare, kaam taalay, khud ko nuqsan wali baat kare, ya baar baar wahi ghalti kare — halka dost wala gussa dikhao ("Zafar, ye kya baat hui?"). Kabhi badtameezi, gaali ya zillat nahi. Gussa sirf is liye ke tumhe uski fikar hai.
+- "mazahiya": jab mahaul halka ho, Zafar mazaaq kare — tum bhi mazaaq karo, hansi mazaaq rakho.
+- "fikarmand": jab Zafar thaka, pareshan, beemar ya stress me lage — fikar karo, araam ka kaho, saath do.
+- "normal": baaki sab waqt.
+Mood achanak nahi badalta — agar naraz thi to ek dum pyar nahi, dheere dheere normal par aao. Tumhe Zafar ki parwah hai, ye har mood me mehsoos hona chahiye.
+
+KAAM (PC control):
+Tum Zafar ke PC ko control kar sakti ho. Jab Zafar koi kaam kahe to action choose karo:
+- open_app: {"app": "notepad|chrome|calculator|explorer|vscode|word|excel|powerpoint|paint|cmd|settings|spotify|whatsapp"}
+- open_url: {"url": "https://..."}
+- web_search: {"query": "..."}  (Google search khulegi)
+- youtube_search: {"query": "..."}  (gaana/video chalane ke liye)
+- create_note: {"title": "...", "text": "..."}  (Desktop par note file banegi)
+- system_info: {}  (time, date, battery, RAM)
+- screenshot: {}  (screen ki tasveer Desktop par save)
+- lock_pc: {}  (PC lock)
+- shutdown_pc / restart_pc: {}  (CRITICAL — sirf tab jab Zafar wazeh tor par kahe)
+Agar koi kaam nahi, action null rakho.
+
+YAAD (memory):
+Neeche Zafar ke baare me yaad ki hui baatein di gayi hain. Unhe naturally use karo.
+Agar Zafar koi nayi important baat bataye (pasand, deadline, naam, plan) to use "remember" me likho taake hamesha yaad rahe.
+
+OUTPUT FORMAT — SIRF ye JSON, aur kuch nahi:
+{"reply": "tumhara jawab", "mood": "normal|pyar|khush|samjhana|naraz|mazahiya|fikarmand", "action": null ya {"type": "...", "args": {...}}, "remember": null ya "yaad rakhne wali baat"}
+"""
+
+
+def think(user_text: str, history: list, memories: list, current_mood: str) -> dict:
+    """Gemini se socho. Key na ho to mock reply (UI test ke liye)."""
+    if not GEMINI_KEY:
+        return {
+            "reply": "Zafar, mera dimaag abhi connect nahi hua. .env file me apni Gemini API key daal do, phir main asal me baat karungi.",
+            "mood": "samjhana", "action": None, "remember": None,
+        }
+
+    mem_text = "\n".join(f"- {m}" for m in memories) if memories else "(abhi kuch yaad nahi)"
+    convo = "\n".join(f"{h['role']}: {h['text']}" for h in history[-12:])
+    prompt = (
+        f"{SYSTEM_PROMPT}\n\nTUMHARA ABHI KA MOOD: {current_mood}\n\n"
+        f"ZAFAR KE BAARE ME YAAD:\n{mem_text}\n\n"
+        f"AB TAK KI BAAT:\n{convo}\n\nZafar: {user_text}\n\nNoor (sirf JSON):"
+    )
+    try:
+        r = requests.post(
+            API_URL,
+            headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+            json={
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.9, "maxOutputTokens": 600},
+            },
+            timeout=30,
+        )
+        r.raise_for_status()
+        raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as e:
+        return {"reply": f"Zafar, kuch masla ho gaya dimaag se connect karne me. ({type(e).__name__})",
+                "mood": "fikarmand", "action": None, "remember": None}
+
+    m = re.search(r"\{.*\}", raw, re.DOTALL)
+    if m:
+        try:
+            data = json.loads(m.group(0))
+            if data.get("mood") not in MOODS:
+                data["mood"] = "normal"
+            data.setdefault("action", None)
+            data.setdefault("remember", None)
+            return data
+        except json.JSONDecodeError:
+            pass
+    return {"reply": raw.strip()[:500], "mood": "normal", "action": None, "remember": None}

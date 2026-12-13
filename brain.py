@@ -85,10 +85,17 @@ def think(user_text: str, history: list, memories: list, current_mood: str) -> d
             },
             timeout=30,
         )
-        r.raise_for_status()
+        if not r.ok:
+            detail = ""
+            try:
+                detail = r.json()["error"]["message"][:220]
+            except Exception:
+                detail = r.text[:220]
+            return {"reply": f"Zafar, dimaag se connect nahi ho raha. Google keh raha hai ({r.status_code}): {detail}",
+                    "mood": "fikarmand", "action": None, "remember": None}
         raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
     except Exception as e:
-        return {"reply": f"Zafar, kuch masla ho gaya dimaag se connect karne me. ({type(e).__name__})",
+        return {"reply": f"Zafar, kuch masla ho gaya dimaag se connect karne me. ({type(e).__name__}: {e})",
                 "mood": "fikarmand", "action": None, "remember": None}
 
     m = re.search(r"\{.*\}", raw, re.DOTALL)

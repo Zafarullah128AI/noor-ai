@@ -104,13 +104,13 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 GEMINI_VOICES = {"female": "Vindemiatrix", "male": "Puck"}  # Vindemiatrix=gentle, Puck=friendly
 TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]
 MOOD_STYLE = {
-    "normal": "very soft, calm and sweet, full of warmth and affection",
-    "pyar": "extremely soft, loving and tender, like whispering to someone you adore",
-    "khush": "soft and sweet with a happy smile in the voice, gentle excitement",
-    "samjhana": "calm, patient and sweet, explaining gently with love",
-    "naraz": "softly annoyed but still sweet and caring, a cute gentle scolding",
-    "mazahiya": "soft, sweet and playful, teasing lovingly with a gentle giggle",
-    "fikarmand": "very tender and concerned, soft and caring, full of love",
+    "normal": "warm, soft and emotional, like a real girl talking naturally",
+    "pyar": "soft, loving and emotional, full of affection in every word",
+    "khush": "happy and bright with real excitement and a smile in the voice",
+    "samjhana": "calm and patient, explaining sweetly like someone who cares",
+    "naraz": "a little annoyed and hurt, emotional, like a girlfriend who is upset but still loves you",
+    "mazahiya": "playful and teasing, laughing softly while talking",
+    "fikarmand": "worried and tender, emotional and caring",
 }
 
 
@@ -126,11 +126,11 @@ def gemini_tts(text: str, voice: str, mood: str, model: str | None = None) -> by
         return None
     style = MOOD_STYLE.get(mood, MOOD_STYLE["normal"])
     prompt = (
-        f"Speak {style}, slowly and calmly, close to the microphone, "
-        f"like a loving girlfriend talking gently to the person she cares about most. "
-        f"Natural Pakistani Urdu accent. The text is Roman Urdu mixed with English — "
-        f"pronounce it exactly like a Pakistani girl speaking Roman Urdu naturally, "
-        f"with deep real emotion in every word:\n\n{text}"
+        f"Speak {style}, at a natural conversational pace, like a real emotional "
+        f"Pakistani girl talking to her boyfriend. Soft, sweet, feminine voice with "
+        f"real feelings, natural Pakistani Urdu accent. The text is Roman Urdu mixed "
+        f"with English — pronounce it exactly like a Pakistani girl speaking Roman "
+        f"Urdu naturally in daily life:\n\n{text}"
     )
     for model in ([model] if model else TTS_MODELS):
         try:

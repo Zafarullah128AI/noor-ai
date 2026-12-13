@@ -83,7 +83,7 @@ async function speak(text, mood){
   let buf = '';
   for(const p of parts){
     buf += p;
-    if(buf.length > 45){ chunks.push(buf.trim()); buf = ''; }
+    if(buf.length > 32){ chunks.push(buf.trim()); buf = ''; }
   }
   if(buf.trim()) chunks.push(buf.trim());
   speaking = true;

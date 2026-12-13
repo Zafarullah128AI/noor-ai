@@ -48,6 +48,7 @@ class TTSIn(BaseModel):
     text: str
     voice: str = "female"
     mood: str = "normal"
+    voice_name: str | None = None  # test ke liye specific Gemini voice
 
 
 @app.get("/")
@@ -98,17 +99,17 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
             "color": brain.MOODS[state["mood"]]["color"]}
 
 
-# Stonic jaisi soft emotional awaz: Gemini native TTS (wahi key, free tier)
-GEMINI_VOICES = {"female": "Achernar", "male": "Puck"}  # Achernar=soft, Puck=friendly
+# Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
+GEMINI_VOICES = {"female": "Vindemiatrix", "male": "Puck"}  # Vindemiatrix=gentle, Puck=friendly
 TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 MOOD_STYLE = {
-    "normal": "warm and friendly",
-    "pyar": "soft, loving and caring, with gentle emotion",
-    "khush": "happy and excited, smiling while speaking",
-    "samjhana": "patient and gentle, like a kind teacher explaining",
-    "naraz": "mildly annoyed but caring, like a close friend scolding softly",
-    "mazahiya": "playful and teasing, with a light laugh in the voice",
-    "fikarmand": "concerned and tender, worried about the listener",
+    "normal": "very soft, calm and sweet, full of warmth and affection",
+    "pyar": "extremely soft, loving and tender, like whispering to someone you adore",
+    "khush": "soft and sweet with a happy smile in the voice, gentle excitement",
+    "samjhana": "calm, patient and sweet, explaining gently with love",
+    "naraz": "softly annoyed but still sweet and caring, a cute gentle scolding",
+    "mazahiya": "soft, sweet and playful, teasing lovingly with a gentle giggle",
+    "fikarmand": "very tender and concerned, soft and caring, full of love",
 }
 
 
@@ -124,9 +125,11 @@ def gemini_tts(text: str, voice: str, mood: str) -> bytes | None:
         return None
     style = MOOD_STYLE.get(mood, MOOD_STYLE["normal"])
     prompt = (
-        f"Speak in a {style} tone, in a natural Pakistani Urdu accent. "
-        f"The text is Roman Urdu mixed with English — pronounce it exactly like a "
-        f"Pakistani person speaking Roman Urdu naturally, with real emotion:\n\n{text}"
+        f"Speak {style}, slowly and calmly, close to the microphone, "
+        f"like a loving girlfriend talking gently to the person she cares about most. "
+        f"Natural Pakistani Urdu accent. The text is Roman Urdu mixed with English — "
+        f"pronounce it exactly like a Pakistani girl speaking Roman Urdu naturally, "
+        f"with deep real emotion in every word:\n\n{text}"
     )
     for model in TTS_MODELS:
         try:
@@ -163,7 +166,8 @@ async def tts(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     check_pin(x_noor_pin)
     # Pehle Gemini emotional voice, fail ho to edge-tts
     audio = await asyncio.to_thread(
-        gemini_tts, inp.text, GEMINI_VOICES.get(inp.voice, "Achernar"), inp.mood)
+        gemini_tts, inp.text,
+        inp.voice_name or GEMINI_VOICES.get(inp.voice, "Vindemiatrix"), inp.mood)
     if audio:
         return StreamingResponse(io.BytesIO(audio), media_type="audio/wav")
 

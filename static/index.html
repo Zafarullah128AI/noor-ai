@@ -71,16 +71,34 @@ function addMsg(text, who){
   d.className = 'msg ' + who; d.textContent = text;
   chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
 }
+async function fetchVoice(text, mood){
+  const r = await fetch('/tts', {method:'POST', headers:headers(),
+    body: JSON.stringify({text, voice, mood})});
+  return URL.createObjectURL(await r.blob());
+}
 async function speak(text, mood){
-  try{
-    const r = await fetch('/tts', {method:'POST', headers:headers(),
-      body: JSON.stringify({text, voice, mood})});
-    const blob = await r.blob();
-    const audio = new Audio(URL.createObjectURL(blob));
-    speaking = true;
-    audio.onended = () => speaking = false;
-    audio.play();
-  }catch(e){ speaking = false; }
+  // Jumla jumla karke bolo: pehla jumla jaldi sunai dega, baaki peeche tayyar hote rahenge
+  const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
+  const chunks = [];
+  let buf = '';
+  for(const p of parts){
+    buf += p;
+    if(buf.length > 45){ chunks.push(buf.trim()); buf = ''; }
+  }
+  if(buf.trim()) chunks.push(buf.trim());
+  speaking = true;
+  let next = fetchVoice(chunks[0], mood).catch(() => null);
+  for(let i = 0; i < chunks.length; i++){
+    const url = await next;
+    if(i + 1 < chunks.length) next = fetchVoice(chunks[i+1], mood).catch(() => null);
+    if(!url) continue;
+    await new Promise(res => {
+      const audio = new Audio(url);
+      audio.onended = res; audio.onerror = res;
+      audio.play().catch(res);
+    });
+  }
+  speaking = false;
 }
 async function send(text){
   if(!text.trim()) return;

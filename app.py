@@ -102,7 +102,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
 GEMINI_VOICES = {"female": "Vindemiatrix", "male": "Puck"}  # Vindemiatrix=gentle, Puck=friendly
-TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
+TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]
 MOOD_STYLE = {
     "normal": "very soft, calm and sweet, full of warmth and affection",
     "pyar": "extremely soft, loving and tender, like whispering to someone you adore",

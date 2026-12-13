@@ -49,6 +49,7 @@ class TTSIn(BaseModel):
     voice: str = "female"
     mood: str = "normal"
     voice_name: str | None = None  # test ke liye specific Gemini voice
+    tts_model: str | None = None   # test ke liye specific TTS model
 
 
 @app.get("/")
@@ -113,7 +114,7 @@ MOOD_STYLE = {
 }
 
 
-def gemini_tts(text: str, voice: str, mood: str) -> bytes | None:
+def gemini_tts(text: str, voice: str, mood: str, model: str | None = None) -> bytes | None:
     """Gemini TTS se WAV audio. Fail ho to None (edge-tts fallback chalega)."""
     import base64
     import wave
@@ -131,7 +132,7 @@ def gemini_tts(text: str, voice: str, mood: str) -> bytes | None:
         f"pronounce it exactly like a Pakistani girl speaking Roman Urdu naturally, "
         f"with deep real emotion in every word:\n\n{text}"
     )
-    for model in TTS_MODELS:
+    for model in ([model] if model else TTS_MODELS):
         try:
             r = rq.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -167,7 +168,8 @@ async def tts(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     # Pehle Gemini emotional voice, fail ho to edge-tts
     audio = await asyncio.to_thread(
         gemini_tts, inp.text,
-        inp.voice_name or GEMINI_VOICES.get(inp.voice, "Vindemiatrix"), inp.mood)
+        inp.voice_name or GEMINI_VOICES.get(inp.voice, "Vindemiatrix"), inp.mood,
+        inp.tts_model)
     if audio:
         return StreamingResponse(io.BytesIO(audio), media_type="audio/wav")
 

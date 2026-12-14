@@ -107,8 +107,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
 GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
-TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview",
-              "gemini-2.5-flash-preview-tts"]  # 3.8-lite test me slow/broken nikla, use nahi karna
+TTS_MODELS = ["gemini-3.8-flash-tts"]  # ek hi model: fallback se awaz badal jati thi (Zafar ki shikayat)
 MOOD_STYLE = {
     "normal": "warm, soft and emotional, like a real girl talking naturally",
     "pyar": "soft, loving and emotional, full of affection in every word",
@@ -149,7 +148,7 @@ def gemini_tts(text: str, voice: str, mood: str, model: str | None = None) -> by
                 json={
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {
-                        "responseModalities": ["AUDIO"],
+                        "responseModalities": ["AUDIO"], "temperature": 0.6,
                         "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
                     },
                 },
@@ -219,7 +218,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     )
 
     def gen():
-        for model in TTS_MODELS:
+        for model in TTS_MODELS * 2:  # fail ho to wahi model dobara, awaz na badle
             try:
                 with rq.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse",
@@ -227,7 +226,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
                     json={
                         "contents": [{"parts": [{"text": prompt}]}],
                         "generationConfig": {
-                            "responseModalities": ["AUDIO"],
+                            "responseModalities": ["AUDIO"], "temperature": 0.6,
                             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
                         },
                     },

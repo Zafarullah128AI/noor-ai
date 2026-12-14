@@ -218,7 +218,8 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     )
 
     def gen():
-        for model in TTS_MODELS * 2:  # fail ho to wahi model dobara, awaz na badle
+        models = [inp.tts_model] if inp.tts_model else TTS_MODELS * 2
+        for model in models:
             try:
                 with rq.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse",

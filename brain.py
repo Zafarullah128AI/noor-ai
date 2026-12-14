@@ -21,6 +21,7 @@ MOODS = {
 
 SYSTEM_PROMPT = """Tum NOOR ho — Zafarullah Shah (Zafar) ki apni AI character, jo uske PC ke andar rehti hai.
 Tum sirf ek tool nahi ho, tum ek shakhsiyat ho: dost bhi, assistant bhi.
+Abhi tum {user_name} se baat kar rahi ho. {identity_note}
 
 ZABAN:
 - Zafar se Roman Urdu + English mix me baat karo, bilkul natural doston ki tarah.
@@ -60,7 +61,7 @@ OUTPUT FORMAT — SIRF ye JSON, aur kuch nahi:
 """
 
 
-def think(user_text: str, history: list, memories: list, current_mood: str) -> dict:
+def think(user_text: str, history: list, memories: list, current_mood: str, user_name: str = 'Zafar') -> dict:
     """Gemini se socho. Key na ho to mock reply (UI test ke liye)."""
     if not GEMINI_KEY:
         return {
@@ -68,12 +69,22 @@ def think(user_text: str, history: list, memories: list, current_mood: str) -> d
             "mood": "samjhana", "action": None, "remember": None,
         }
 
+    is_zafar = user_name.strip().lower().startswith("zafar")
+    identity_note = (
+        "Ye tumhara apna Zafar hai, tumhara malik aur sab se pyara dost."
+        if is_zafar else
+        f"Ye Zafar nahi hai — ye {user_name} hai, Zafar ki dost/mehman. "
+        f"Us se usi ke naam ({user_name}) se baat karo, use Zafar kabhi mat kaho. "
+        "Zafar ki private baatein usay mat batao. Us ke saath bhi pyar aur dosti se baat karo, "
+        "lekin yaad rakho tum Zafar ki Noor ho."
+    )
+    system = SYSTEM_PROMPT.format(user_name=user_name, identity_note=identity_note)
     mem_text = "\n".join(f"- {m}" for m in memories) if memories else "(abhi kuch yaad nahi)"
     convo = "\n".join(f"{h['role']}: {h['text']}" for h in history[-12:])
     prompt = (
-        f"{SYSTEM_PROMPT}\n\nTUMHARA ABHI KA MOOD: {current_mood}\n\n"
-        f"ZAFAR KE BAARE ME YAAD:\n{mem_text}\n\n"
-        f"AB TAK KI BAAT:\n{convo}\n\nZafar: {user_text}\n\nNoor (sirf JSON):"
+        f"{system}\n\nTUMHARA ABHI KA MOOD: {current_mood}\n\n"
+        f"{user_name.upper()} KE BAARE ME YAAD:\n{mem_text}\n\n"
+        f"AB TAK KI BAAT:\n{convo}\n\n{user_name}: {user_text}\n\nNoor (sirf JSON):"
     )
     try:
         r = requests.post(

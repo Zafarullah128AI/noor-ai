@@ -30,11 +30,25 @@
   #mic.listening { background:#dc2626; box-shadow:0 0 0 8px rgba(220,38,38,.25); }
   #send { background:#111827; color:#fff; border:1px solid #1f2937; border-radius:999px;
           padding:13px 22px; cursor:pointer; font-size:15px; }
+  #whoami { font-size:13px; color:#94a3b8; cursor:pointer; }
+  #whoami b { color:#38bdf8; }
+  @media (max-width: 640px) {
+    header { padding:10px 14px; flex-wrap:wrap; gap:6px; }
+    header h1 { font-size:16px; letter-spacing:2px; }
+    .voice-toggle button { padding:6px 12px; font-size:13px; }
+    #chat { height:34vh; padding:8px 12px; }
+    .msg { max-width:88%; font-size:15.5px; }
+    footer { padding:10px 12px calc(14px + env(safe-area-inset-bottom)); gap:8px; }
+    #mic { width:58px; height:58px; font-size:24px; flex-shrink:0; }
+    #text { padding:14px 16px; font-size:16px; }
+    #send { padding:13px 16px; }
+  }
 </style>
 </head>
 <body>
 <header>
   <h1><b>NOOR</b> &nbsp;·&nbsp; Zafar ki AI</h1>
+  <div id="whoami" title="Naam badalne ke liye tap karo"></div>
   <div class="voice-toggle">
     <button id="vFemale" class="active" onclick="setVoice('female')">♀ Female</button>
     <button id="vMale" onclick="setVoice('male')">♂ Male</button>
@@ -53,13 +67,23 @@
 <script>
 let voice = 'female', moodColor = '#38bdf8', energy = 0.15, speaking = false;
 const chat = document.getElementById('chat');
-let pin = localStorage.getItem('noor_pin') || '';
-function headers(){ return {'Content-Type':'application/json', 'x-noor-pin': pin}; }
-async function ensurePin(){
-  if(pin) return;
-  const p = prompt('Noor ka PIN daalo (sirf Zafar ke liye):');
-  if(p){ pin = p; localStorage.setItem('noor_pin', p); }
+let myName = localStorage.getItem('noor_name') || '';
+let myId = localStorage.getItem('noor_uid') || '';
+function setupIdentity(force){
+  if(force || !myName){
+    const n = prompt('Tumhara naam kya hai? Noor tumhe usi naam se bulayegi:', myName || '');
+    if(n && n.trim()){ myName = n.trim(); localStorage.setItem('noor_name', myName); myId = ''; }
+  }
+  if(!myName){ myName = 'Zafar'; }
+  // Zafar ki memory har device par ek; baaki har phone ki alag identity
+  myId = myName.toLowerCase().startsWith('zafar') ? 'zafar'
+       : (myId || ('u-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)));
+  localStorage.setItem('noor_uid', myId);
+  document.getElementById('whoami').innerHTML = '👤 <b>' + myName + '</b>';
 }
+document.getElementById('whoami').onclick = () => setupIdentity(true);
+setupIdentity(false);
+function headers(){ return {'Content-Type':'application/json'}; }
 
 function setVoice(v){
   voice = v;
@@ -130,7 +154,7 @@ async function send(text){
   if(!text.trim()) return;
   addMsg(text, 'me');
   const r = await fetch('/chat', {method:'POST', headers:headers(),
-    body: JSON.stringify({text, voice})});
+    body: JSON.stringify({text, voice, user_id: myId, name: myName})});
   const data = await r.json();
   moodColor = data.color || moodColor;
   document.getElementById('mood').textContent = 'mood: ' + data.mood;
@@ -191,7 +215,7 @@ let t = 0;
   ctx.beginPath(); ctx.arc(cx,cy,base*0.55,0,Math.PI*2); ctx.fill();
   requestAnimationFrame(draw);
 })();
-addMsg('Assalam-o-Alaikum Zafar! Main Noor hoon, tumhari apni AI. Mic dabao aur baat karo, ya likh kar bhejo.', 'noor');
+addMsg('Assalam-o-Alaikum ' + myName + '! Main Noor hoon. Mic dabao aur baat karo, ya likh kar bhejo.', 'noor');
 </script>
 </body>
 </html>

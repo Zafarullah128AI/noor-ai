@@ -24,7 +24,7 @@ import skills
 
 app = FastAPI(title="Noor AI Character")
 memory.seed()
-state = {"mood": "normal", "pending_critical": None}
+states = {}  # user_id -> {"mood": ..., "pending_critical": ...} (har phone alag)
 NOOR_PIN = os.getenv("NOOR_PIN", "")  # Live version par PIN lazmi, taake key koi aur use na kare
 
 
@@ -42,6 +42,8 @@ VOICES = {
 class ChatIn(BaseModel):
     text: str
     voice: str = "female"
+    user_id: str = "zafar"
+    name: str = "Zafar"
 
 
 class TTSIn(BaseModel):
@@ -61,6 +63,9 @@ def home():
 def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
     check_pin(x_noor_pin)
     text = inp.text.strip()
+    uid = (inp.user_id or "zafar")[:64]
+    name = (inp.name or "Zafar")[:40]
+    state = states.setdefault(uid, {"mood": "normal", "pending_critical": None})
     if not text:
         return JSONResponse({"reply": "", "mood": state["mood"]})
 
@@ -71,20 +76,20 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
         if any(w in text.lower() for w in ["haan", "yes", "kar do", "ok", "theek"]):
             result = skills.run_action(action)
             reply = result
-            memory.save_chat("Zafar", text)
-            memory.save_chat("Noor", reply)
+            memory.save_chat(uid, name, text)
+            memory.save_chat(uid, "Noor", reply)
             return {"reply": reply, "mood": "normal", "color": brain.MOODS["normal"]["color"]}
         reply = "Theek hai Zafar, cancel kar diya. Fikar mat karo."
-        memory.save_chat("Zafar", text)
-        memory.save_chat("Noor", reply)
+        memory.save_chat(uid, name, text)
+        memory.save_chat(uid, "Noor", reply)
         return {"reply": reply, "mood": "pyar", "color": brain.MOODS["pyar"]["color"]}
 
-    result = brain.think(text, memory.history(), memory.memories(), state["mood"])
+    result = brain.think(text, memory.history(uid), memory.memories(uid), state["mood"], name)
     state["mood"] = result["mood"]
     reply = result["reply"]
 
     if result.get("remember"):
-        memory.remember(result["remember"])
+        memory.remember(uid, result["remember"])
 
     action = result.get("action")
     if action:
@@ -94,8 +99,8 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
         else:
             reply += " " + skills.run_action(action)
 
-    memory.save_chat("Zafar", text)
-    memory.save_chat("Noor", reply)
+    memory.save_chat(uid, name, text)
+    memory.save_chat(uid, "Noor", reply)
     return {"reply": reply, "mood": state["mood"],
             "color": brain.MOODS[state["mood"]]["color"]}
 
@@ -254,8 +259,8 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
 
 
 @app.get("/memory")
-def show_memory():
-    return {"memories": memory.memories(100)}
+def show_memory(user_id: str = "zafar"):
+    return {"memories": memory.memories(user_id[:64], 100)}
 
 
 if __name__ == "__main__":

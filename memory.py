@@ -1,4 +1,4 @@
-"""Noor ki yaad: SQLite me facts + conversation history. Sab kuch apne PC par."""
+"""Noor ki yaad: har user ki alag memory (SQLite). Sab kuch apne PC/server par."""
 import os
 import sqlite3
 import threading
@@ -12,38 +12,45 @@ _lock = threading.Lock()
 
 def _conn():
     c = sqlite3.connect(DB)
-    c.execute("CREATE TABLE IF NOT EXISTS facts (id INTEGER PRIMARY KEY, text TEXT, created TEXT)")
-    c.execute("CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY, role TEXT, text TEXT, created TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS facts (id INTEGER PRIMARY KEY, user_id TEXT, text TEXT, created TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY, user_id TEXT, role TEXT, text TEXT, created TEXT)")
+    # Purani tables (bina user_id) ko upgrade karo
+    for table in ("facts", "chat"):
+        cols = [r[1] for r in c.execute(f"PRAGMA table_info({table})")]
+        if "user_id" not in cols:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN user_id TEXT DEFAULT 'zafar'")
     return c
 
 
-def remember(text: str):
+def remember(user_id: str, text: str):
     with _lock, _conn() as c:
-        c.execute("INSERT INTO facts (text, created) VALUES (?, ?)",
-                  (text, datetime.now().isoformat(timespec="seconds")))
+        c.execute("INSERT INTO facts (user_id, text, created) VALUES (?, ?, ?)",
+                  (user_id, text, datetime.now().isoformat(timespec="seconds")))
 
 
-def memories(limit=40):
+def memories(user_id: str, limit=40):
     with _lock, _conn() as c:
-        rows = c.execute("SELECT text FROM facts ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        rows = c.execute("SELECT text FROM facts WHERE user_id=? ORDER BY id DESC LIMIT ?",
+                         (user_id, limit)).fetchall()
     return [r[0] for r in reversed(rows)]
 
 
-def save_chat(role: str, text: str):
+def save_chat(user_id: str, role: str, text: str):
     with _lock, _conn() as c:
-        c.execute("INSERT INTO chat (role, text, created) VALUES (?, ?, ?)",
-                  (role, text, datetime.now().isoformat(timespec="seconds")))
+        c.execute("INSERT INTO chat (user_id, role, text, created) VALUES (?, ?, ?, ?)",
+                  (user_id, role, text, datetime.now().isoformat(timespec="seconds")))
 
 
-def history(limit=12):
+def history(user_id: str, limit=12):
     with _lock, _conn() as c:
-        rows = c.execute("SELECT role, text FROM chat ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        rows = c.execute("SELECT role, text FROM chat WHERE user_id=? ORDER BY id DESC LIMIT ?",
+                         (user_id, limit)).fetchall()
     return [{"role": r[0], "text": r[1]} for r in reversed(rows)]
 
 
 def seed():
-    """Pehli dafa Zafar ke baare me bunyadi yaad."""
-    if memories(1):
+    """Zafar ke baare me bunyadi yaad — sirf Zafar ki apni memory me."""
+    if memories("zafar", 1):
         return
     for fact in [
         "Mera naam Zafarullah Shah hai, dost Zafar kehte hain.",
@@ -53,4 +60,4 @@ def seed():
         "Mere YouTube channels hain: Your Body (Shorts) aur Timeless Unearthed.",
         "Mujhe Roman Urdu me baat karna pasand hai.",
     ]:
-        remember(fact)
+        remember("zafar", fact)

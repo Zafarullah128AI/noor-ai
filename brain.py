@@ -78,7 +78,7 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
         "Zafar ki private baatein usay mat batao. Us ke saath bhi pyar aur dosti se baat karo, "
         "lekin yaad rakho tum Zafar ki Noor ho."
     )
-    system = SYSTEM_PROMPT.format(user_name=user_name, identity_note=identity_note)
+    system = SYSTEM_PROMPT.replace("{user_name}", user_name).replace("{identity_note}", identity_note)
     mem_text = "\n".join(f"- {m}" for m in memories) if memories else "(abhi kuch yaad nahi)"
     convo = "\n".join(f"{h['role']}: {h['text']}" for h in history[-12:])
     prompt = (

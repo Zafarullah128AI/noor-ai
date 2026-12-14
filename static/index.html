@@ -76,27 +76,53 @@ async function fetchVoice(text, mood){
     body: JSON.stringify({text, voice, mood})});
   return URL.createObjectURL(await r.blob());
 }
+let audioCtx = null;
 async function speak(text, mood){
-  // Jumla jumla karke bolo: pehla jumla jaldi sunai dega, baaki peeche tayyar hote rahenge
-  const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
-  const chunks = [];
-  let buf = '';
-  for(const p of parts){
-    buf += p;
-    if(buf.length > 32){ chunks.push(buf.trim()); buf = ''; }
-  }
-  if(buf.trim()) chunks.push(buf.trim());
-  speaking = true;
-  let next = fetchVoice(chunks[0], mood).catch(() => null);
-  for(let i = 0; i < chunks.length; i++){
-    const url = await next;
-    if(i + 1 < chunks.length) next = fetchVoice(chunks[i+1], mood).catch(() => null);
-    if(!url) continue;
-    await new Promise(res => {
-      const audio = new Audio(url);
-      audio.onended = res; audio.onerror = res;
-      audio.play().catch(res);
-    });
+  // Streaming awaz: audio bante hi sunai degi, delay khatam
+  try{
+    speaking = true;
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') await audioCtx.resume();
+    const r = await fetch('/tts-stream', {method:'POST', headers:headers(),
+      body: JSON.stringify({text, voice, mood})});
+    if(!r.ok || !r.body) throw new Error('stream fail');
+    const reader = r.body.getReader();
+    let leftover = new Uint8Array(0);
+    let playAt = audioCtx.currentTime + 0.05;
+    let got = false;
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      let bytes = new Uint8Array(leftover.length + value.length);
+      bytes.set(leftover); bytes.set(value, leftover.length);
+      const usable = bytes.length - (bytes.length % 2);
+      leftover = bytes.slice(usable);
+      if(usable === 0) continue;
+      got = true;
+      const samples = usable / 2;
+      const buffer = audioCtx.createBuffer(1, samples, 24000);
+      const ch = buffer.getChannelData(0);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, usable);
+      for(let i = 0; i < samples; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buffer; src.connect(audioCtx.destination);
+      playAt = Math.max(playAt, audioCtx.currentTime + 0.02);
+      src.start(playAt);
+      playAt += buffer.duration;
+    }
+    if(!got) throw new Error('no audio');
+    const wait = Math.max(0, (playAt - audioCtx.currentTime) * 1000);
+    await new Promise(res => setTimeout(res, wait));
+  }catch(e){
+    // Fallback: purana tareeqa
+    try{
+      const url = await fetchVoice(text, mood);
+      await new Promise(res => {
+        const audio = new Audio(url);
+        audio.onended = res; audio.onerror = res;
+        audio.play().catch(res);
+      });
+    }catch(_){}
   }
   speaking = false;
 }

@@ -102,7 +102,8 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
 GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
-TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
+TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts",
+              "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 MOOD_STYLE = {
     "normal": "warm, soft and emotional, like a real girl talking naturally",
     "pyar": "soft, loving and emotional, full of affection in every word",
@@ -184,6 +185,66 @@ async def tts(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
                 yield chunk["data"]
 
     return StreamingResponse(gen(), media_type="audio/mpeg")
+
+
+@app.post("/tts-stream")
+def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
+    """Streaming awaz: PCM chunks bante hi client ko bhejo — delay khatam."""
+    check_pin(x_noor_pin)
+    import base64
+    import json as _json
+
+    import requests as rq
+
+    key = os.getenv("GEMINI_API_KEY", "")
+    voice = inp.voice_name or GEMINI_VOICES.get(inp.voice, "Callirrhoe")
+    style = MOOD_STYLE.get(inp.mood, MOOD_STYLE["normal"])
+    prompt = (
+        f"Speak {style}, at a natural conversational pace, like a real emotional "
+        f"Pakistani girl talking to her boyfriend. Soft, sweet, feminine voice with "
+        f"real feelings, natural Pakistani Urdu accent. The text is Roman Urdu mixed "
+        f"with English — pronounce it exactly like a Pakistani girl speaking Roman "
+        f"Urdu naturally in daily life:\n\n{inp.text}"
+    )
+
+    def gen():
+        for model in TTS_MODELS:
+            try:
+                with rq.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse",
+                    headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "responseModalities": ["AUDIO"],
+                            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+                        },
+                    },
+                    stream=True, timeout=30,
+                ) as r:
+                    if not r.ok:
+                        continue
+                    sent = False
+                    for line in r.iter_lines(decode_unicode=True):
+                        if not line or not line.startswith("data:"):
+                            continue
+                        try:
+                            obj = _json.loads(line[5:].strip())
+                            parts = obj["candidates"][0]["content"]["parts"]
+                        except Exception:
+                            continue
+                        for part in parts:
+                            data = (part.get("inlineData") or {}).get("data")
+                            if data:
+                                sent = True
+                                yield base64.b64decode(data)
+                    if sent:
+                        return
+            except Exception:
+                continue
+
+    return StreamingResponse(gen(), media_type="application/octet-stream",
+                             headers={"X-Audio-Format": "pcm16-24000-mono"})
 
 
 @app.get("/memory")

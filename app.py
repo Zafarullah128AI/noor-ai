@@ -102,7 +102,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
 GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
-TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]
+TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 MOOD_STYLE = {
     "normal": "warm, soft and emotional, like a real girl talking naturally",
     "pyar": "soft, loving and emotional, full of affection in every word",
@@ -144,7 +144,7 @@ def gemini_tts(text: str, voice: str, mood: str, model: str | None = None) -> by
                         "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
                     },
                 },
-                timeout=40,
+                timeout=15,
             )
             if not r.ok:
                 continue

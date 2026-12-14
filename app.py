@@ -218,6 +218,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     )
 
     def gen():
+        errors = []
         models = [inp.tts_model] if inp.tts_model else TTS_MODELS * 2
         for model in models:
             try:
@@ -234,6 +235,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
                     stream=True, timeout=30,
                 ) as r:
                     if not r.ok:
+                        errors.append(f"{model} HTTP {r.status_code}: {r.text[:300]}")
                         continue
                     sent = False
                     for line in r.iter_lines(decode_unicode=True):
@@ -251,8 +253,11 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
                                 yield base64.b64decode(data)
                     if sent:
                         return
-            except Exception:
+            except Exception as e:
+                errors.append(f"{model} EXC {e!r}")
                 continue
+        if inp.text.startswith("__debug__"):
+            yield ("ERRORS: " + " | ".join(errors)).encode()
 
     return StreamingResponse(gen(), media_type="application/octet-stream",
                              headers={"X-Audio-Format": "pcm16-24000-mono"})

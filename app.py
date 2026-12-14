@@ -107,7 +107,8 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
 GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
-TTS_MODELS = ["gemini-3.8-flash-tts"]  # ek hi model: fallback se awaz badal jati thi (Zafar ki shikayat)
+# Pehla model asal awaz; quota (429) khatam ho to backup bolta hai — awaz thodi badal sakti hai
+TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 MOOD_STYLE = {
     "normal": "warm, soft and emotional, like a real girl talking naturally",
     "pyar": "soft, loving and emotional, full of affection in every word",
@@ -219,7 +220,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
 
     def gen():
         errors = []
-        models = [inp.tts_model] if inp.tts_model else TTS_MODELS * 2
+        models = [inp.tts_model] if inp.tts_model else TTS_MODELS
         for model in models:
             try:
                 with rq.post(
@@ -256,8 +257,6 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
             except Exception as e:
                 errors.append(f"{model} EXC {e!r}")
                 continue
-        if inp.text.startswith("__debug__"):
-            yield ("ERRORS: " + " | ".join(errors)).encode()
 
     return StreamingResponse(gen(), media_type="application/octet-stream",
                              headers={"X-Audio-Format": "pcm16-24000-mono"})

@@ -148,7 +148,7 @@ def gemini_tts(text: str, voice: str, mood: str, model: str | None = None) -> by
                 json={
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {
-                        "responseModalities": ["AUDIO"], "temperature": 0.6,
+                        "responseModalities": ["AUDIO"],
                         "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
                     },
                 },
@@ -226,7 +226,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
                     json={
                         "contents": [{"parts": [{"text": prompt}]}],
                         "generationConfig": {
-                            "responseModalities": ["AUDIO"], "temperature": 0.6,
+                            "responseModalities": ["AUDIO"],
                             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
                         },
                     },

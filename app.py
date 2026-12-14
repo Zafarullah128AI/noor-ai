@@ -127,11 +127,14 @@ def gemini_tts(text: str, voice: str, mood: str, model: str | None = None) -> by
         return None
     style = MOOD_STYLE.get(mood, MOOD_STYLE["normal"])
     prompt = (
-        f"Speak {style}, at a natural conversational pace, like a real emotional "
-        f"Pakistani girl talking to her boyfriend. Soft, sweet, feminine voice with "
-        f"real feelings, natural Pakistani Urdu accent. The text is Roman Urdu mixed "
-        f"with English — pronounce it exactly like a Pakistani girl speaking Roman "
-        f"Urdu naturally in daily life:\n\n{text}"
+        "# AUDIO PROFILE: Noor, a young Pakistani girl\n"
+        f"# DIRECTOR'S NOTES: Speak {style}, at a natural conversational pace, "
+        "like a real emotional Pakistani girl talking to her boyfriend. Soft, sweet, "
+        "feminine voice with real feelings, natural Pakistani Urdu accent. "
+        "The transcript is Roman Urdu mixed with English — pronounce it exactly like "
+        "a Pakistani girl speaking Roman Urdu naturally in daily life. "
+        "Read ONLY the transcript, nothing else.\n"
+        f"## TRANSCRIPT\n{text}"
     )
     for model in ([model] if model else TTS_MODELS):
         try:
@@ -200,11 +203,14 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     voice = inp.voice_name or GEMINI_VOICES.get(inp.voice, "Callirrhoe")
     style = MOOD_STYLE.get(inp.mood, MOOD_STYLE["normal"])
     prompt = (
-        f"Speak {style}, at a natural conversational pace, like a real emotional "
-        f"Pakistani girl talking to her boyfriend. Soft, sweet, feminine voice with "
-        f"real feelings, natural Pakistani Urdu accent. The text is Roman Urdu mixed "
-        f"with English — pronounce it exactly like a Pakistani girl speaking Roman "
-        f"Urdu naturally in daily life:\n\n{inp.text}"
+        "# AUDIO PROFILE: Noor, a young Pakistani girl\n"
+        f"# DIRECTOR'S NOTES: Speak {style}, at a natural conversational pace, "
+        "like a real emotional Pakistani girl talking to her boyfriend. Soft, sweet, "
+        "feminine voice with real feelings, natural Pakistani Urdu accent. "
+        "The transcript is Roman Urdu mixed with English — pronounce it exactly like "
+        "a Pakistani girl speaking Roman Urdu naturally in daily life. "
+        "Read ONLY the transcript, nothing else.\n"
+        f"## TRANSCRIPT\n{inp.text}"
     )
 
     def gen():

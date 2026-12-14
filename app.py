@@ -29,8 +29,8 @@ NOOR_PIN = os.getenv("NOOR_PIN", "")  # Live version par PIN lazmi, taake key ko
 
 
 def check_pin(pin: str | None):
-    if NOOR_PIN and pin != NOOR_PIN:
-        raise HTTPException(status_code=401, detail="PIN ghalat hai")
+    # Zafar ki marzi: koi PIN/code nahi, link se seedha chale
+    return
 
 # Dono awazein: female + male (Urdu Pakistani + English)
 VOICES = {

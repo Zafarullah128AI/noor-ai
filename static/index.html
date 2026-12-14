@@ -129,14 +129,8 @@ async function speak(text, mood){
 async function send(text){
   if(!text.trim()) return;
   addMsg(text, 'me');
-  await ensurePin();
   const r = await fetch('/chat', {method:'POST', headers:headers(),
     body: JSON.stringify({text, voice})});
-  if(r.status === 401){
-    localStorage.removeItem('noor_pin'); pin = '';
-    addMsg('PIN ghalat hai Zafar. Dobara bhejo, sahi PIN manga jayega.', 'noor');
-    return;
-  }
   const data = await r.json();
   moodColor = data.color || moodColor;
   document.getElementById('mood').textContent = 'mood: ' + data.mood;

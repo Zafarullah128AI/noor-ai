@@ -204,7 +204,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
 
     import requests as rq
 
-    keys = [k for k in (os.getenv("GEMINI_API_KEY", ""), os.getenv("GEMINI_API_KEY_2", "")) if k]
+    keys = [k for k in (os.getenv("GEMINI_API_KEY_2", ""), os.getenv("GEMINI_API_KEY", "")) if k]  # backup pehle (asal ki quota khatam thi)
     voice = inp.voice_name or GEMINI_VOICES.get(inp.voice, "Callirrhoe")
     style = MOOD_STYLE.get(inp.mood, MOOD_STYLE["normal"])
     prompt = (

@@ -28,8 +28,11 @@
   #mic { width:52px; height:52px; border-radius:50%; border:none; cursor:pointer; font-size:22px;
          background:#155eef; color:#fff; transition:all .2s; }
   #mic.listening { background:#dc2626; box-shadow:0 0 0 8px rgba(220,38,38,.25); }
-  #send { background:#111827; color:#fff; border:1px solid #1f2937; border-radius:999px;
-          padding:13px 22px; cursor:pointer; font-size:15px; }
+  #send { color:#fff; border:none; border-radius:999px; font-weight:600;
+          background:linear-gradient(135deg,#0ea5e9,#8b5cf6,#ec4899);
+          padding:13px 22px; cursor:pointer; font-size:15px;
+          box-shadow:0 4px 16px rgba(139,92,246,.45); transition:transform .15s; }
+  #send:active { transform:scale(.94); }
   #whoami { font-size:13px; color:#94a3b8; cursor:pointer; }
   #whoami b { color:#38bdf8; }
   @media (max-width: 640px) {

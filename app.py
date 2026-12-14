@@ -204,7 +204,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
 
     import requests as rq
 
-    key = os.getenv("GEMINI_API_KEY", "")
+    keys = [k for k in (os.getenv("GEMINI_API_KEY", ""), os.getenv("GEMINI_API_KEY_2", "")) if k]
     voice = inp.voice_name or GEMINI_VOICES.get(inp.voice, "Callirrhoe")
     style = MOOD_STYLE.get(inp.mood, MOOD_STYLE["normal"])
     prompt = (
@@ -221,7 +221,8 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     def gen():
         errors = []
         models = [inp.tts_model] if inp.tts_model else TTS_MODELS
-        for model in models:
+        for key in keys:
+         for model in models:
             try:
                 with rq.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse",

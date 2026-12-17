@@ -49,6 +49,21 @@ def _generate(parts, temperature=0.9, max_tokens=900):
             last = f"Groq ({r.status_code})"
         except Exception as e:
             last = str(e)
+    # OpenRouter free bare models
+    or_key = os.getenv("OPENROUTER_API_KEY", "")
+    if or_key and text_parts:
+        for or_model in ("meta-llama/llama-3.3-70b-instruct:free",
+                         "deepseek/deepseek-chat-v3-0324:free"):
+            try:
+                r = requests.post("https://openrouter.ai/api/v1/chat/completions",
+                                  headers={"Authorization": f"Bearer {or_key}"}, timeout=45,
+                                  json={"model": or_model,
+                                        "messages": [{"role": "user", "content": "\n".join(text_parts)}],
+                                        "temperature": temperature, "max_tokens": max_tokens})
+                if r.ok:
+                    return r.json()["choices"][0]["message"]["content"], None
+            except Exception:
+                pass
     return None, last
 
 # Mood -> voice style (edge-tts rate/pitch) + orb color (UI)

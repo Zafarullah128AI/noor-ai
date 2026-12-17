@@ -175,7 +175,29 @@ function saveTask(t){
 }
 // Chat + memory phone me permanent save — Noor purani baat nahi bhoolegi
 function loadChat(){ try{ return JSON.parse(localStorage.getItem('noor_chat_'+myId)||'[]'); }catch(e){ return []; } }
-function saveChat(list){ localStorage.setItem('noor_chat_'+myId, JSON.stringify(list.slice(-60))); }
+function saveChat(list){ localStorage.setItem('noor_chat_'+myId, JSON.stringify(list.slice(-60))); cloudSync(); }
+let _syncTimer = null;
+function cloudSync(){
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(() => {
+    fetch('/sync', {method:'POST', headers:headers(), body: JSON.stringify({
+      user_id: myId, chat: loadChat(), memories: loadMemories(), reminders: loadReminders()})}).catch(()=>{});
+  }, 1500);
+}
+async function cloudLoad(){
+  try{
+    const r = await fetch('/sync?user_id=' + encodeURIComponent(myId), {headers:headers()});
+    const d = await r.json();
+    if(d.cloud && d.data){
+      if((d.data.chat||[]).length > loadChat().length)
+        localStorage.setItem('noor_chat_'+myId, JSON.stringify(d.data.chat));
+      if((d.data.memories||[]).length)
+        localStorage.setItem('noor_mem_'+myId, JSON.stringify(d.data.memories));
+      if((d.data.reminders||[]).length)
+        localStorage.setItem('noor_reminders_'+myId, JSON.stringify(d.data.reminders));
+    }
+  }catch(e){}
+}
 function loadMemories(){ try{ return JSON.parse(localStorage.getItem('noor_mem_'+myId)||'[]'); }catch(e){ return []; } }
 function saveMemoryFact(fact){
   if(!fact) return;

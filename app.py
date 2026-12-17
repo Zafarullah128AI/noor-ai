@@ -434,6 +434,51 @@ async def upload_chat(file: UploadFile = File(...), text: str = Form(""),
             "color": brain.MOODS[state["mood"]]["color"], "action": None, "panel": None}
 
 
+# Cloud memory (Supabase): chat/memory/reminders har device par sync
+def _sb_headers():
+    key = os.getenv("SUPABASE_KEY", "")
+    return {"apikey": key, "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json"}
+
+
+@app.get("/sync")
+def sync_get(user_id: str = "zafar", x_noor_pin: str | None = Header(default=None)):
+    check_pin(x_noor_pin)
+    base = os.getenv("SUPABASE_URL", "")
+    if not base:
+        return {"cloud": False}
+    try:
+        r = requests.get(f"{base}/rest/v1/noor_data", headers=_sb_headers(),
+                         params={"user_id": f"eq.{user_id}", "select": "*"}, timeout=15)
+        rows = r.json() if r.ok else []
+        return {"cloud": True, "data": rows[0] if rows else None}
+    except Exception:
+        return {"cloud": False}
+
+
+class SyncIn(BaseModel):
+    user_id: str = "zafar"
+    chat: list = []
+    memories: list = []
+    reminders: list = []
+
+
+@app.post("/sync")
+def sync_post(inp: SyncIn, x_noor_pin: str | None = Header(default=None)):
+    check_pin(x_noor_pin)
+    base = os.getenv("SUPABASE_URL", "")
+    if not base:
+        return {"cloud": False}
+    try:
+        h = _sb_headers(); h["Prefer"] = "resolution=merge-duplicates"
+        r = requests.post(f"{base}/rest/v1/noor_data", headers=h, timeout=15, json={
+            "user_id": inp.user_id, "chat": inp.chat[-60:],
+            "memories": inp.memories[-80:], "reminders": inp.reminders})
+        return {"cloud": r.ok}
+    except Exception:
+        return {"cloud": False}
+
+
 @app.get("/reminders")
 def show_reminders(user_id: str = "zafar"):
     return {"reminders": memory.list_reminders(user_id[:64])}

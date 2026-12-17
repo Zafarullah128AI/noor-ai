@@ -55,6 +55,20 @@ def run_action(action: dict) -> str:
             path = _desktop() / f"screenshot_{datetime.now():%Y%m%d_%H%M%S}.png"
             ImageGrab.grab().save(path)
             return "Screenshot Desktop par save kar diya."
+        if kind == "close_app":
+            app = str(args.get("app", "")).lower()
+            exe = APPS.get(app, app)
+            if not exe.endswith(".exe"):
+                exe += ".exe"
+            subprocess.run(f'taskkill /IM {exe} /F', shell=True, capture_output=True)
+            return f"{app} band kar diya."
+        if kind == "create_folder":
+            name = "".join(c for c in str(args.get("name", "Noor Folder")) if c.isalnum() or c in " -_") or "Noor Folder"
+            (_desktop() / name).mkdir(exist_ok=True)
+            return f"Desktop par '{name}' folder bana diya."
+        if kind == "list_desktop":
+            items = sorted(p.name for p in _desktop().iterdir())[:30]
+            return "Desktop par ye hai: " + ", ".join(items) if items else "Desktop khaali hai."
         if kind == "lock_pc":
             subprocess.run("rundll32.exe user32.dll,LockWorkStation", shell=True)
             return "PC lock kar diya."

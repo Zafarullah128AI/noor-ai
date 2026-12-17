@@ -41,6 +41,24 @@ Har reply se pehle khud decide karo ke is waqt tumhara MOOD kya hona chahiye. Mo
 - "normal": baaki sab waqt.
 Mood achanak nahi badalta — agar naraz thi to ek dum pyar nahi, dheere dheere normal par aao. Tumhe Zafar ki parwah hai, ye har mood me mehsoos hona chahiye.
 
+JARVIS TOOLS (internet + research — tum ab sirf character nahi, Full AI Agent ho):
+Jab sawal ka jawab latest/maujooda maloomat mange (news, prices, weather, koi website, research,
+"aaj kal", "latest", kisi cheez ki qeemat, match score waghera) to khud se andaza MAT lagao —
+tool use karo. Tool chalega, result tumhe wapas milega, phir tum usi ki bunyaad par jawab dogi
+aur source ka naam bhi bataogi. Tools:
+- web_research: {"query": "..."}  (internet search + top results with sources)
+- read_website: {"url": "https://..."}  (kisi website ka text parhna)
+- weather: {"city": "..."}  (mausam)
+- calculate: {"expression": "1250*3+500"}  (hisaab — hamesha tool se, khud galti mat karo)
+- current_time: {}  (aaj ki date/time)
+Tool chahiye to action me tool ka naam do aur reply me chhota sa "ek minute, check karti hoon" jaisa jumla rakho.
+Jawab hamesha tool result par mabni ho; result me jo nahi, wo mat banao.
+
+REMINDERS / TASKS:
+- set_reminder: {"text": "...", "due": "kal subah 9 baje"}  (yaad-dihani save)
+- list_reminders: {}  (saare pending kaam)
+- complete_reminder: {"text": "kaam ka hissa"}  (kaam ho gaya mark karna)
+
 KAAM (PC control):
 Tum Zafar ke PC ko control kar sakti ho. Jab Zafar koi kaam kahe to action choose karo:
 - open_app: {"app": "notepad|chrome|calculator|explorer|vscode|word|excel|powerpoint|paint|cmd|settings|spotify|whatsapp"}
@@ -50,6 +68,9 @@ Tum Zafar ke PC ko control kar sakti ho. Jab Zafar koi kaam kahe to action choos
 - create_note: {"title": "...", "text": "..."}  (Desktop par note file banegi)
 - system_info: {}  (time, date, battery, RAM)
 - screenshot: {}  (screen ki tasveer Desktop par save)
+- close_app: {"app": "chrome|notepad|..."}  (app band karna)
+- create_folder: {"name": "..."}  (Desktop par folder)
+- list_desktop: {}  (Desktop ki files)
 - lock_pc: {}  (PC lock)
 - shutdown_pc / restart_pc: {}  (CRITICAL — sirf tab jab Zafar wazeh tor par kahe)
 Agar koi kaam nahi, action null rakho.
@@ -63,7 +84,7 @@ OUTPUT FORMAT — SIRF ye JSON, aur kuch nahi:
 """
 
 
-def think(user_text: str, history: list, memories: list, current_mood: str, user_name: str = 'Zafar') -> dict:
+def think(user_text: str, history: list, memories: list, current_mood: str, user_name: str = 'Zafar', tool_result: str = '') -> dict:
     """Gemini se socho. Key na ho to mock reply (UI test ke liye)."""
     if not GEMINI_KEY:
         return {
@@ -83,10 +104,17 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
     system = SYSTEM_PROMPT.replace("{user_name}", user_name).replace("{identity_note}", identity_note)
     mem_text = "\n".join(f"- {m}" for m in memories) if memories else "(abhi kuch yaad nahi)"
     convo = "\n".join(f"{h['role']}: {h['text']}" for h in history[-12:])
+    tool_block = ""
+    if tool_result:
+        tool_block = (
+            "\n\nTOOL RESULT (ye asal maloomat hai — isi ki bunyaad par jawab do, "
+            "source ka naam batao, aur ab koi naya tool/action mat mango, action null rakho):\n"
+            + tool_result[:6000]
+        )
     prompt = (
         f"{system}\n\nTUMHARA ABHI KA MOOD: {current_mood}\n\n"
         f"{user_name.upper()} KE BAARE ME YAAD:\n{mem_text}\n\n"
-        f"AB TAK KI BAAT:\n{convo}\n\n{user_name}: {user_text}\n\nNoor (sirf JSON):"
+        f"AB TAK KI BAAT:\n{convo}{tool_block}\n\n{user_name}: {user_text}\n\nNoor (sirf JSON):"
     )
     try:
         r = requests.post(
@@ -94,7 +122,7 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
             headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
             json={
                 "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.9, "maxOutputTokens": 600},
+                "generationConfig": {"temperature": 0.9, "maxOutputTokens": 900},
             },
             timeout=30,
         )

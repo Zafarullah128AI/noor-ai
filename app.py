@@ -21,8 +21,9 @@ from pydantic import BaseModel
 import brain
 import memory
 import skills
+import tools
 
-app = FastAPI(title="Noor AI Character")
+app = FastAPI(title="Noor JARVIS — Full AI Agent")
 memory.seed()
 states = {}  # user_id -> {"mood": ..., "pending_critical": ...} (har phone alag)
 NOOR_PIN = os.getenv("NOOR_PIN", "")  # Live version par PIN lazmi, taake key koi aur use na kare
@@ -92,8 +93,35 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
         memory.remember(uid, result["remember"])
 
     action = result.get("action")
+    # JARVIS tool loop: internet/research tool chalao, result de kar asal jawab banwao
+    if action and action.get("type") in tools.SERVER_TOOLS:
+        tool_result = tools.run_tool(action["type"], action.get("args") or {})
+        result2 = brain.think(text, memory.history(uid), memory.memories(uid),
+                              state["mood"], name, tool_result=tool_result)
+        state["mood"] = result2["mood"]
+        reply = result2["reply"]
+        if result2.get("remember"):
+            memory.remember(uid, result2["remember"])
+        action = result2.get("action")
+        if action and action.get("type") in tools.SERVER_TOOLS:
+            action = None  # ek hi tool round, loop nahi
+
     if action:
-        if action.get("type") in skills.CRITICAL:
+        atype, aargs = action.get("type"), action.get("args") or {}
+        if atype == "set_reminder":
+            memory.add_reminder(uid, str(aargs.get("text", "")), str(aargs.get("due", "")))
+            reply += f" Reminder save kar liya: {aargs.get('text','')}" + (f" ({aargs['due']})" if aargs.get("due") else "") + "."
+        elif atype == "list_reminders":
+            rems = memory.list_reminders(uid)
+            if rems:
+                reply += " Tumhare pending kaam: " + "; ".join(
+                    r["text"] + (f" ({r['due']})" if r["due"] else "") for r in rems) + "."
+            else:
+                reply += " Abhi koi pending reminder nahi hai."
+        elif atype == "complete_reminder":
+            ok = memory.complete_reminder(uid, str(aargs.get("text", "")))
+            reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
+        elif atype in skills.CRITICAL:
             state["pending_critical"] = action
             reply += " Pakka kar dun? 'Haan' bolo to kar dungi."
         else:
@@ -261,6 +289,11 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
 
     return StreamingResponse(gen(), media_type="application/octet-stream",
                              headers={"X-Audio-Format": "pcm16-24000-mono"})
+
+
+@app.get("/reminders")
+def show_reminders(user_id: str = "zafar"):
+    return {"reminders": memory.list_reminders(user_id[:64])}
 
 
 @app.get("/memory")

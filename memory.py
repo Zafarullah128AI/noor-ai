@@ -61,3 +61,30 @@ def seed():
         "Mujhe Roman Urdu me baat karna pasand hai.",
     ]:
         remember("zafar", fact)
+
+
+# --- JARVIS: reminders / tasks ---
+def _rem_conn():
+    c = _conn()
+    c.execute("CREATE TABLE IF NOT EXISTS reminders (id INTEGER PRIMARY KEY, user_id TEXT, text TEXT, due TEXT, done INTEGER DEFAULT 0, created TEXT)")
+    return c
+
+
+def add_reminder(user_id: str, text: str, due: str = ""):
+    with _lock, _rem_conn() as c:
+        c.execute("INSERT INTO reminders (user_id, text, due, created) VALUES (?, ?, ?, ?)",
+                  (user_id, text, due, datetime.now().isoformat(timespec="seconds")))
+
+
+def list_reminders(user_id: str):
+    with _lock, _rem_conn() as c:
+        rows = c.execute("SELECT text, due FROM reminders WHERE user_id=? AND done=0 ORDER BY id",
+                         (user_id,)).fetchall()
+    return [{"text": r[0], "due": r[1]} for r in rows]
+
+
+def complete_reminder(user_id: str, text_part: str) -> bool:
+    with _lock, _rem_conn() as c:
+        cur = c.execute("UPDATE reminders SET done=1 WHERE user_id=? AND done=0 AND text LIKE ?",
+                        (user_id, f"%{text_part}%"))
+        return cur.rowcount > 0

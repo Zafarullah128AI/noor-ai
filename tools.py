@@ -1,0 +1,122 @@
+"""Noor JARVIS tools: internet research, weather, calculator, time.
+Ye tools web (Vercel) aur PC dono par chalte hain — koi API key nahi chahiye.
+"""
+import ast
+import html as _html
+import operator
+import re
+from datetime import datetime
+from urllib.parse import quote_plus, urlparse
+
+import requests
+
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NoorAI/2.0"}
+# Tools jo server par chalte hain (result Noor ko wapas milta hai, phir wo jawab banati hai)
+SERVER_TOOLS = {"web_research", "read_website", "weather", "calculate", "current_time"}
+
+
+def _clean(text: str) -> str:
+    text = re.sub(r"<script.*?</script>|<style.*?</style>", " ", text, flags=re.S | re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", _html.unescape(text)).strip()
+
+
+def web_research(query: str, max_results: int = 5) -> str:
+    """DuckDuckGo se search karke top results ke title/snippet/link lao."""
+    try:
+        r = requests.get("https://html.duckduckgo.com/html/",
+                         params={"q": query}, headers=HEADERS, timeout=15)
+        if not r.ok:
+            return f"Search fail ho gayi (HTTP {r.status_code})."
+        results = []
+        blocks = re.findall(
+            r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>.*?'
+            r'class="result__snippet"[^>]*>(.*?)</a>',
+            r.text, flags=re.S)
+        for url, title, snippet in blocks[:max_results]:
+            url = _html.unescape(url)
+            m = re.search(r"uddg=([^&]+)", url)
+            if m:
+                from urllib.parse import unquote
+                url = unquote(m.group(1))
+            results.append(f"- {_clean(title)}: {_clean(snippet)[:280]} (Source: {url})")
+        if not results:
+            return "Search me kuch nahi mila."
+        return "SEARCH RESULTS for '" + query + "':\n" + "\n".join(results)
+    except Exception as e:
+        return f"Search nahi ho saki: {e}"
+
+
+def read_website(url: str) -> str:
+    """Kisi website ka text parho (pehle ~4000 characters)."""
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    host = urlparse(url).hostname or ""
+    if host in ("localhost",) or host.startswith(("127.", "192.168.", "10.")):
+        return "Ye private/local address hai, main nahi parh sakti."
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=15)
+        if not r.ok:
+            return f"Website nahi khuli (HTTP {r.status_code})."
+        text = _clean(r.text)
+        return f"WEBSITE CONTENT ({url}):\n{text[:4000]}"
+    except Exception as e:
+        return f"Website nahi parh saki: {e}"
+
+
+def weather(city: str) -> str:
+    try:
+        r = requests.get(f"https://wttr.in/{quote_plus(city)}",
+                         params={"format": "%l: %C, %t (feels like %f), humidity %h, wind %w"},
+                         headers={"User-Agent": "curl/8.0"}, timeout=12)
+        if r.ok and r.text.strip():
+            return "WEATHER: " + r.text.strip()
+        return "Weather nahi mil saka."
+    except Exception as e:
+        return f"Weather nahi mil saka: {e}"
+
+
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+        ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
+        ast.Mod: operator.mod, ast.Pow: operator.pow, ast.USub: operator.neg}
+
+
+def _eval(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+        return _OPS[type(node.op)](_eval(node.left), _eval(node.right))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+        return _OPS[type(node.op)](_eval(node.operand))
+    raise ValueError("sirf numbers aur + - * / % ** allowed hain")
+
+
+def calculate(expression: str) -> str:
+    try:
+        expr = expression.replace("^", "**").replace(",", "")
+        value = _eval(ast.parse(expr, mode="eval").body)
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)
+        return f"CALCULATION: {expression} = {value}"
+    except Exception as e:
+        return f"Calculation nahi ho saki: {e}"
+
+
+def current_time() -> str:
+    now = datetime.now()
+    return "CURRENT TIME: " + now.strftime("%A, %d %B %Y, %I:%M %p") + " (server time)"
+
+
+def run_tool(name: str, args: dict) -> str:
+    args = args or {}
+    if name == "web_research":
+        return web_research(str(args.get("query", "")))
+    if name == "read_website":
+        return read_website(str(args.get("url", "")))
+    if name == "weather":
+        return weather(str(args.get("city", "Shaheed Benazirabad")))
+    if name == "calculate":
+        return calculate(str(args.get("expression", "")))
+    if name == "current_time":
+        return current_time()
+    return f"Unknown tool: {name}"

@@ -12,7 +12,7 @@ import requests
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NoorAI/2.0"}
 # Tools jo server par chalte hain (result Noor ko wapas milta hai, phir wo jawab banati hai)
-SERVER_TOOLS = {"web_research", "deep_research", "read_website", "weather", "calculate", "current_time"}
+SERVER_TOOLS = {"web_research", "deep_research", "read_website", "weather", "calculate", "current_time", "analyze_website"}
 
 
 def _clean(text: str) -> str:
@@ -196,6 +196,8 @@ def run_tool(name: str, args: dict) -> str:
         return weather(str(args.get("city", "Shaheed Benazirabad")))
     if name == "calculate":
         return calculate(str(args.get("expression", "")))
+    if name == "analyze_website":
+        return analyze_website(str(args.get("url", "")))
     if name == "current_time":
         return current_time()
     return f"Unknown tool: {name}"
@@ -253,3 +255,53 @@ def deep_research(query: str) -> str:
     if not pages:
         return search
     return search + "\n\n--- WEBSITES KHOL KAR PARHI GAYI ---\n\n" + "\n\n".join(pages)
+
+
+def analyze_website(url: str) -> str:
+    """Website ka technical analysis: status, server, forms, inputs, links, scripts.
+    Scripting/automation ki tayyari ke liye — site ka structure samajhna."""
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    host = urlparse(url).hostname or ""
+    if host in ("localhost",) or host.startswith(("127.", "192.168.", "10.")):
+        return "Ye private/local address hai, main analyze nahi kar sakti."
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=20, allow_redirects=True)
+    except Exception as e:
+        return f"Website open nahi ho saki: {e}"
+    html_text = r.text or ""
+    forms = []
+    for fm in re.finditer(r"<form([^>]*)>(.*?)</form>", html_text, flags=re.S | re.I):
+        attrs, body = fm.group(1), fm.group(2)
+        action = re.search(r'action=["\']([^"\']*)', attrs)
+        method = re.search(r'method=["\']([^"\']*)', attrs)
+        inputs = []
+        for im in re.finditer(r"<input([^>]*)>", body, flags=re.I):
+            ia = im.group(1)
+            name = re.search(r'name=["\']([^"\']*)', ia)
+            typ = re.search(r'type=["\']([^"\']*)', ia)
+            inputs.append(f"{name.group(1) if name else '?'}({typ.group(1) if typ else 'text'})")
+        forms.append(f"Form: method={(method.group(1) if method else 'GET').upper()} "
+                     f"action={action.group(1) if action else '(same page)'} inputs=[{', '.join(inputs[:12])}]")
+    title = re.search(r"<title[^>]*>(.*?)</title>", html_text, flags=re.S | re.I)
+    links = len(re.findall(r"<a\s[^>]*href=", html_text, flags=re.I))
+    scripts = len(re.findall(r"<script", html_text, flags=re.I))
+    tech = []
+    for name, pat in [("WordPress", "wp-content"), ("React", "react"), ("Vue", "vue"),
+                      ("Angular", "angular"), ("jQuery", "jquery"), ("Bootstrap", "bootstrap"),
+                      ("Cloudflare", "cloudflare"), ("reCAPTCHA", "recaptcha"),
+                      ("hCaptcha", "hcaptcha"), ("Turnstile", "turnstile")]:
+        if pat in html_text.lower() or pat in str(r.headers).lower():
+            tech.append(name)
+    lines = [
+        f"WEBSITE ANALYSIS: {url}",
+        f"Status: {r.status_code} | Final URL: {r.url}",
+        f"Title: {_clean(title.group(1)) if title else '(no title)'}",
+        f"Server: {r.headers.get('Server', '?')} | Content-Type: {r.headers.get('Content-Type', '?')}",
+        f"Page size: {len(html_text)//1024} KB | Links: {links} | Scripts: {scripts}",
+        f"Tech detected: {', '.join(tech) if tech else 'pata nahi chala'}",
+        f"Forms ({len(forms)}):",
+    ] + (["  " + f for f in forms[:6]] or ["  (koi form nahi mila — shayad JavaScript se banta hai)"])
+    if any(t in tech for t in ("reCAPTCHA", "hCaptcha", "Turnstile")):
+        lines.append("Note: CAPTCHA hai — automation me insaan ko khud solve karna padega.")
+    return "\n".join(lines)

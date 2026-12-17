@@ -7,6 +7,33 @@ import requests
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+# Ek model busy (503) ho to doosra model + doosri key — Noor band nahi hogi
+FALLBACK_MODELS = [MODEL, "gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"]
+
+
+def _generate(parts, temperature=0.9, max_tokens=900):
+    """Gemini se jawab lao; 503/429 par model aur key badal kar phir try karo.
+    Wapas: (raw_text, error_detail) — ek hamesha None hoga."""
+    keys = [k for k in (GEMINI_KEY, os.getenv("GEMINI_API_KEY_2", "")) if k]
+    last = ""
+    for model in FALLBACK_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        for key in keys:
+            try:
+                r = requests.post(url, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                                  json={"contents": [{"parts": parts}],
+                                        "generationConfig": {"temperature": temperature,
+                                                             "maxOutputTokens": max_tokens}},
+                                  timeout=45)
+                if r.ok:
+                    return r.json()["candidates"][0]["content"]["parts"][0]["text"], None
+                try: last = f"({r.status_code}): " + r.json()["error"]["message"][:160]
+                except Exception: last = f"({r.status_code}): " + r.text[:160]
+                if r.status_code not in (429, 500, 503):
+                    break  # is model par key badalna bekaar, agla model
+            except Exception as e:
+                last = str(e)
+    return None, last
 
 # Mood -> voice style (edge-tts rate/pitch) + orb color (UI)
 MOODS = {
@@ -116,27 +143,9 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
         f"{user_name.upper()} KE BAARE ME YAAD:\n{mem_text}\n\n"
         f"AB TAK KI BAAT:\n{convo}{tool_block}\n\n{user_name}: {user_text}\n\nNoor (sirf JSON):"
     )
-    try:
-        r = requests.post(
-            API_URL,
-            headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
-            json={
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.9, "maxOutputTokens": 900},
-            },
-            timeout=30,
-        )
-        if not r.ok:
-            detail = ""
-            try:
-                detail = r.json()["error"]["message"][:220]
-            except Exception:
-                detail = r.text[:220]
-            return {"reply": f"Zafar, dimaag se connect nahi ho raha. Google keh raha hai ({r.status_code}): {detail}",
-                    "mood": "fikarmand", "action": None, "remember": None}
-        raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-    except Exception as e:
-        return {"reply": f"Zafar, kuch masla ho gaya dimaag se connect karne me. ({type(e).__name__}: {e})",
+    raw, err = _generate([{"text": prompt}], temperature=0.9, max_tokens=900)
+    if raw is None:
+        return {"reply": f"Zafar, Google ke saare models abhi busy hain {err} — ek minute baad phir bolo, main yahin hoon.",
                 "mood": "fikarmand", "action": None, "remember": None}
 
     m = re.search(r"\{.*\}", raw, re.DOTALL)
@@ -219,31 +228,10 @@ def think_file(user_text: str, filename: str, mime: str, data_b64: str,
     else:
         return {"reply": "Is type ki file abhi nahi parh sakti. Image, PDF, Word (.docx) ya text file bhejo.",
                 "mood": "fikarmand", "action": None, "remember": None}
-    # Dono keys try karo: ek par 503/quota ho to doosri se parho
-    keys = [k for k in (GEMINI_KEY, os.getenv("GEMINI_API_KEY_2", "")) if k]
-    raw = None
-    last = ""
-    for key in keys:
-        try:
-            r = requests.post(API_URL, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                              json={"contents": [{"parts": parts}],
-                                    "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1200}},
-                              timeout=60)
-            if r.ok:
-                raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                break
-            try: last = f"({r.status_code}): " + r.json()["error"]["message"][:160]
-            except Exception: last = f"({r.status_code}): " + r.text[:160]
-        except Exception as e:
-            last = str(e)
+    raw, err = _generate(parts, temperature=0.7, max_tokens=1200)
     if raw is None:
-        return {"reply": f"File nahi parh saki {last} — thodi der baad phir try karo.",
+        return {"reply": f"File nahi parh saki, Google ke models busy hain {err} — thodi der baad phir try karo.",
                 "mood": "fikarmand", "action": None, "remember": None}
-    try:
-        pass
-    except Exception as e:
-        return {"reply": f"File parhne me masla ho gaya: {e}", "mood": "fikarmand",
-                "action": None, "remember": None}
     m = re.search(r"\{.*\}", raw, re.DOTALL)
     if m:
         try:

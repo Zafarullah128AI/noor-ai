@@ -453,8 +453,8 @@ def sync_get(user_id: str = "zafar", x_noor_pin: str | None = Header(default=Non
         rows = r.json() if r.ok else []
         return {"cloud": r.ok, "status": r.status_code,
                 "data": rows[0] if rows else None}
-    except Exception:
-        return {"cloud": False}
+    except Exception as e:
+        return {"cloud": False, "debug": type(e).__name__, "host": base.split("/")[2] if "//" in base else base[:40]}
 
 
 class SyncIn(BaseModel):

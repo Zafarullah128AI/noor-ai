@@ -111,6 +111,7 @@
     <button id="vFemale" class="active" onclick="setVoice('female')">♀ Female</button>
     <button id="vMale" onclick="setVoice('male')">♂ Male</button>
     <button id="resetBtn" title="Memory reset">🗑️ Reset</button>
+    <button id="phoneBtn" title="Phone se login">📱 Phone Login</button><div id="recaptcha"></div>
   </div>
 </header>
 <div id="stage">
@@ -646,6 +647,47 @@ document.getElementById('resetBtn').onclick = async () => {
       body: JSON.stringify({user_id: myId, chat: [], memories: [], reminders: []})});
   }catch(e){}
   location.reload();
+};
+
+
+// Phone Signup/Login (Firebase, free quota 10 SMS/day)
+const firebaseConfig = {apiKey:"AIzaSyCbcIM6ebX1JD2IQd45hJ5THBVdWcaykfs",authDomain:"noor-ai-e82d3.firebaseapp.com",projectId:"noor-ai-e82d3",storageBucket:"noor-ai-e82d3.firebasestorage.app",messagingSenderId:"747187894067",appId:"1:747187894067:web:76d0f84775a1aec6b03046"};
+let fbAuth = null, fbVerifier = null;
+async function loadFirebase(){
+  if(fbAuth) return fbAuth;
+  const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+  const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+  const app = appMod.initializeApp(firebaseConfig);
+  fbAuth = authMod.getAuth(app);
+  fbAuth._mod = authMod;
+  return fbAuth;
+}
+document.getElementById('phoneBtn').onclick = async () => {
+  try{
+    const auth = await loadFirebase();
+    const {RecaptchaVerifier, signInWithPhoneNumber} = auth._mod;
+    if(!fbVerifier) fbVerifier = new RecaptchaVerifier(auth, 'recaptcha', {size:'invisible'});
+    let num = prompt('Apna mobile number likho (maslan 03293310248):');
+    if(!num) return;
+    num = num.trim().replace(/[^0-9+]/g,'');
+    if(num.startsWith('0')) num = '+92' + num.slice(1);
+    if(!num.startsWith('+')) num = '+92' + num;
+    addMsg('📱 ' + num + ' par SMS code bhej rahi hoon...', 'noor');
+    const confirm = await signInWithPhoneNumber(auth, num, fbVerifier);
+    const code = prompt('SMS me aaya 6 digit code likho:');
+    if(!code) return;
+    const res = await confirm.confirm(code.trim());
+    const phone = res.user.phoneNumber || num;
+    localStorage.setItem('noor_phone', phone);
+    myName = phone; myId = 'phone-' + phone.replace(/[^0-9]/g,'');
+    localStorage.setItem('noor_name', myName);
+    localStorage.setItem('noor_uid', myId);
+    document.getElementById('whoami').innerHTML = '👤 <b>' + myName + '</b>';
+    addMsg('✅ Phone login ho gaya Zafar: ' + phone + '. Ab tumhari chat isi number se save hogi.', 'noor');
+    speak('Phone login ho gaya Zafar.', 'khush');
+  }catch(e){
+    addMsg('Phone login nahi ho saka: ' + (e.message || e) + ' — free quota 10 SMS/day hai, khatam ho to kal try karo ya PIN se chalo.', 'noor');
+  }
 };
 
 // Particle orb — Noor ka chehra

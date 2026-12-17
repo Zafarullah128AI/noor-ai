@@ -219,18 +219,28 @@ def think_file(user_text: str, filename: str, mime: str, data_b64: str,
     else:
         return {"reply": "Is type ki file abhi nahi parh sakti. Image, PDF, Word (.docx) ya text file bhejo.",
                 "mood": "fikarmand", "action": None, "remember": None}
+    # Dono keys try karo: ek par 503/quota ho to doosri se parho
+    keys = [k for k in (GEMINI_KEY, os.getenv("GEMINI_API_KEY_2", "")) if k]
+    raw = None
+    last = ""
+    for key in keys:
+        try:
+            r = requests.post(API_URL, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                              json={"contents": [{"parts": parts}],
+                                    "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1200}},
+                              timeout=60)
+            if r.ok:
+                raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                break
+            try: last = f"({r.status_code}): " + r.json()["error"]["message"][:160]
+            except Exception: last = f"({r.status_code}): " + r.text[:160]
+        except Exception as e:
+            last = str(e)
+    if raw is None:
+        return {"reply": f"File nahi parh saki {last} — thodi der baad phir try karo.",
+                "mood": "fikarmand", "action": None, "remember": None}
     try:
-        r = requests.post(API_URL, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                          json={"contents": [{"parts": parts}],
-                                "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1200}},
-                          timeout=60)
-        if not r.ok:
-            detail = ""
-            try: detail = r.json()["error"]["message"][:200]
-            except Exception: detail = r.text[:200]
-            return {"reply": f"File nahi parh saki ({r.status_code}): {detail}", "mood": "fikarmand",
-                    "action": None, "remember": None}
-        raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        pass
     except Exception as e:
         return {"reply": f"File parhne me masla ho gaya: {e}", "mood": "fikarmand",
                 "action": None, "remember": None}

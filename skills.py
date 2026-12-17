@@ -75,6 +75,27 @@ def run_action(action: dict) -> str:
             return browser_agent.browser_task(
                 str(args.get("url", "")), str(args.get("task", "open")),
                 args.get("fields") or {})
+        if kind in ("pc_click", "pc_double_click", "pc_right_click", "pc_move",
+                    "pc_type", "pc_key", "pc_scroll", "pc_drag"):
+            import pc_control
+            x, y = args.get("x", 0), args.get("y", 0)
+            if kind == "pc_click":
+                return pc_control.click(x, y)
+            if kind == "pc_double_click":
+                return pc_control.double_click(x, y)
+            if kind == "pc_right_click":
+                return pc_control.right_click(x, y)
+            if kind == "pc_move":
+                return pc_control.move_mouse(x, y)
+            if kind == "pc_type":
+                return pc_control.type_text(args.get("text", ""))
+            if kind == "pc_key":
+                return pc_control.press_key(args.get("key", "enter"))
+            if kind == "pc_scroll":
+                return pc_control.scroll(args.get("amount", -500), args.get("x"), args.get("y"))
+            if kind == "pc_drag":
+                return pc_control.drag(args.get("x1", 0), args.get("y1", 0),
+                                       args.get("x2", 0), args.get("y2", 0))
         if kind == "lock_pc":
             subprocess.run("rundll32.exe user32.dll,LockWorkStation", shell=True)
             return "PC lock kar diya."

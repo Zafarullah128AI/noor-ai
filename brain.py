@@ -154,6 +154,13 @@ Tum Zafar ke PC ko control kar sakti ho. Jab Zafar koi kaam kahe to action choos
 - system_info: {}  (time, date, battery, RAM)
 - screenshot: {}  (screen ki tasveer Desktop par save)
 - close_app: {"app": "chrome|notepad|..."}  (app band karna)
+- pc_click: {"x": 500, "y": 300}  (PC par asli mouse click — sirf PC version; pehle screen dekh kar coordinates confirm karo)
+- pc_double_click: {"x": 500, "y": 300}
+- pc_right_click: {"x": 500, "y": 300}
+- pc_type: {"text": "..."}  (keyboard se likhna — password/OTP kabhi khud mat likho, Zafar khud likhega)
+- pc_key: {"key": "enter|tab|esc|ctrl+s|alt+tab|win"}  (key dabana)
+- pc_scroll: {"amount": -500}  (neeche scroll; upar ke liye positive)
+- pc_drag: {"x1":0,"y1":0,"x2":100,"y2":100}
 - browser_task: {"url": "https://...", "task": "open|signup|login|fill"}  (PC par asal browser khol kar site par signup/login/form bharna — details Zafar ki apni browser_profile.json file se aati hain, password kabhi chat me mat mango; CAPTCHA aaye to Zafar khud solve karega)
 - create_folder: {"name": "..."}  (Desktop par folder)
 - list_desktop: {}  (Desktop ki files)

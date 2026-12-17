@@ -41,8 +41,35 @@ def web_research(query: str, max_results: int = 5) -> str:
                 url = unquote(m.group(1))
             results.append(f"- {_clean(title)}: {_clean(snippet)[:280]} (Source: {url})")
         if not results:
-            return "Search me kuch nahi mila."
+            return _bing_search(query, max_results)
         return "SEARCH RESULTS for '" + query + "':\n" + "\n".join(results)
+    except Exception:
+        return _bing_search(query, max_results)
+
+
+def _bing_search(query: str, max_results: int = 5) -> str:
+    """DuckDuckGo busy ho to Bing se search (backup engine)."""
+    import base64
+    try:
+        r = requests.get("https://www.bing.com/search", params={"q": query},
+                         headers=HEADERS, timeout=15)
+        results = []
+        for url, title in re.findall(r'<h2[^>]*><a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', r.text):
+            url = _html.unescape(url)
+            m = re.search(r"[?&]u=a1([A-Za-z0-9_-]+)", url)
+            if m:
+                try:
+                    url = base64.urlsafe_b64decode(m.group(1) + "==").decode()
+                except Exception:
+                    continue
+            if "bing.com" in url or "microsoft.com" in url:
+                continue
+            results.append(f"- {_clean(title)}: (Source: {url})")
+            if len(results) >= max_results:
+                break
+        if results:
+            return "SEARCH RESULTS for '" + query + "':\n" + "\n".join(results)
+        return "Search me kuch nahi mila."
     except Exception as e:
         return f"Search nahi ho saki: {e}"
 

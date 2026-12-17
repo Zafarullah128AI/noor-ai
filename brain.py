@@ -144,7 +144,7 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
         f"{user_name.upper()} KE BAARE ME YAAD:\n{mem_text}\n\n"
         f"AB TAK KI BAAT:\n{convo}{tool_block}\n\n{user_name}: {user_text}\n\nNoor (sirf JSON):"
     )
-    raw, err = _generate([{"text": prompt}], temperature=0.9, max_tokens=900)
+    raw, err = _generate([{"text": prompt}], temperature=0.9, max_tokens=1600 if tool_result else 900)
     if raw is None:
         return {"reply": f"Zafar, Google ke saare models abhi busy hain {err} — ek minute baad phir bolo, main yahin hoon.",
                 "mood": "fikarmand", "action": None, "remember": None}
@@ -157,6 +157,13 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
                 data["mood"] = "normal"
             data.setdefault("action", None)
             data.setdefault("remember", None)
+            if isinstance(data.get("reply"), str) and data["reply"].strip().startswith("{"):
+                try:
+                    inner = json.loads(data["reply"])
+                    if isinstance(inner, dict) and inner.get("reply"):
+                        data["reply"] = inner["reply"]
+                except Exception:
+                    pass
             return data
         except json.JSONDecodeError:
             pass

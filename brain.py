@@ -52,8 +52,11 @@ def _generate(parts, temperature=0.9, max_tokens=900):
     # OpenRouter free bare models
     or_key = os.getenv("OPENROUTER_API_KEY", "")
     if or_key and text_parts:
-        for or_model in ("meta-llama/llama-3.3-70b-instruct:free",
-                         "deepseek/deepseek-chat-v3-0324:free"):
+        # Free model list badalti rehti hai (Dec 2026 me purane Llama/DeepSeek
+        # free IDs hat chuke thay) — pehle auto-router, phir current bare free models
+        for or_model in ("openrouter/free",
+                         "z-ai/glm-5.3:free",
+                         "nvidia/nemotron-3-ultra-550b-a55b:free"):
             try:
                 r = requests.post("https://openrouter.ai/api/v1/chat/completions",
                                   headers={"Authorization": f"Bearer {or_key}"}, timeout=45,

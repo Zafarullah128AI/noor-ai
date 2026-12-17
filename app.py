@@ -50,6 +50,9 @@ class ChatIn(BaseModel):
     name: str = "Zafar"
     # Phone/browser me permanent save reminders (Vercel /tmp cold start par reset hota hai)
     reminders: list[dict] | None = None
+    # Phone me save chat/memory (server reset ho to bhi Noor ko yaad rahe)
+    client_history: list[dict] | None = None
+    client_memories: list[str] | None = None
 
 
 class TTSIn(BaseModel):
@@ -92,7 +95,9 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
         memory.save_chat(uid, "Noor", reply)
         return {"reply": reply, "mood": "pyar", "color": brain.MOODS["pyar"]["color"]}
 
-    result = brain.think(text, memory.history(uid), memory.memories(uid), state["mood"], name)
+    hist = inp.client_history[-20:] if inp.client_history else memory.history(uid)
+    mems = list(dict.fromkeys((inp.client_memories or []) + memory.memories(uid)))[:60]
+    result = brain.think(text, hist, mems, state["mood"], name)
     state["mood"] = result["mood"]
     reply = result["reply"]
 
@@ -133,7 +138,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
                          "title": "🌐 Browsing: " + str((action.get("args") or {}).get("query") or (action.get("args") or {}).get("url", "")),
                          "links": links[:5]}
         tool_history += f"\n\n[Tool: {action['type']}]\n" + tool_result[:7000]
-        result2 = brain.think(text, memory.history(uid), memory.memories(uid),
+        result2 = brain.think(text, hist, mems,
                               state["mood"], name, tool_result=tool_history)
         state["mood"] = result2["mood"]
         reply = result2["reply"]
@@ -229,7 +234,8 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
     memory.save_chat(uid, name, text)
     memory.save_chat(uid, "Noor", reply)
     return {"reply": reply, "mood": state["mood"], "action": client_action,
-            "color": brain.MOODS[state["mood"]]["color"], "panel": panel}
+            "color": brain.MOODS[state["mood"]]["color"], "panel": panel,
+            "remember": result.get("remember")}
 
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)

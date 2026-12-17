@@ -161,6 +161,15 @@ function setVoice(v){
   document.getElementById('vMale').classList.toggle('active', v==='male');
 }
 let replyTo = '';
+// Chat + memory phone me permanent save — Noor purani baat nahi bhoolegi
+function loadChat(){ try{ return JSON.parse(localStorage.getItem('noor_chat_'+myId)||'[]'); }catch(e){ return []; } }
+function saveChat(list){ localStorage.setItem('noor_chat_'+myId, JSON.stringify(list.slice(-60))); }
+function loadMemories(){ try{ return JSON.parse(localStorage.getItem('noor_mem_'+myId)||'[]'); }catch(e){ return []; } }
+function saveMemoryFact(fact){
+  if(!fact) return;
+  const list = loadMemories();
+  if(!list.includes(fact)){ list.push(fact); localStorage.setItem('noor_mem_'+myId, JSON.stringify(list.slice(-80))); }
+}
 function addMsg(text, who){
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = text;
@@ -172,6 +181,10 @@ function addMsg(text, who){
     document.getElementById('text').focus();
   };
   chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+  if(!window._restoring){
+    const list = loadChat(); list.push({role: who==='me' ? myName : 'Noor', text});
+    saveChat(list);
+  }
 }
 document.getElementById('replyCancel').onclick = () => {
   replyTo = ''; document.getElementById('replyBar').classList.remove('show');
@@ -331,10 +344,11 @@ async function send(text){
   const working = showWorking(text);  // browsing/YouTube ka kaam foran panel me
   try{
     const r = await fetch('/chat', {method:'POST', headers:headers(),
-      body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders()})});
+      body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders(), client_history: loadChat().slice(-21,-1), client_memories: loadMemories()})});
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     applyReminderAction(data.action);
+    saveMemoryFact(data.remember);
     if(data.panel) showPanel(data.panel);
     else if(working) hidePanel();
     moodColor = data.color || moodColor;
@@ -454,6 +468,9 @@ let t = 0;
   ctx.beginPath(); ctx.arc(cx,cy,base*0.55,0,Math.PI*2); ctx.fill();
   requestAnimationFrame(draw);
 })();
+window._restoring = true;
+loadChat().slice(-30).forEach(m => addMsg(m.text, m.role === 'Noor' ? 'noor' : 'me'));
+window._restoring = false;
 addMsg('Assalam-o-Alaikum ' + myName + '! Main Noor hoon, tumhari JARVIS agent. Internet research, weather, hisaab, reminders — sab kar sakti hoon. Mic dabao aur baat karo, ya likh kar bhejo.', 'noor');
 </script>
 </body>

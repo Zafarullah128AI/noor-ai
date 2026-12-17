@@ -14,7 +14,7 @@ if _env.exists():
             os.environ.setdefault(k.strip(), v.strip())
 
 import edge_tts
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -59,7 +59,9 @@ class TTSIn(BaseModel):
 
 @app.get("/")
 def home():
-    return FileResponse(Path(__file__).parent / "static" / "index.html")
+    # Cache band: phone par hamesha latest Noor khule, purani screen na atke
+    return FileResponse(Path(__file__).parent / "static" / "index.html",
+                        headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 @app.post("/chat")
@@ -335,6 +337,29 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
 
     return StreamingResponse(gen(), media_type="application/octet-stream",
                              headers={"X-Audio-Format": "pcm16-24000-mono"})
+
+
+@app.post("/upload-chat")
+async def upload_chat(file: UploadFile = File(...), text: str = Form(""),
+                      user_id: str = Form("zafar"), name: str = Form("Zafar")):
+    """File upload: image/PDF/text Noor parh kar jawab degi (max 4 MB)."""
+    import base64
+    data = await file.read()
+    if len(data) > 4 * 1024 * 1024:
+        return {"reply": "File bohat bari hai, 4 MB se chhoti bhejo.", "mood": "samjhana",
+                "color": brain.MOODS["samjhana"]["color"], "action": None, "panel": None}
+    uid = (user_id or "zafar")[:64]
+    uname = (name or "Zafar")[:40]
+    state = states.setdefault(uid, {"mood": "normal", "pending_critical": None})
+    result = brain.think_file(text.strip(), file.filename or "file",
+                              file.content_type or "application/octet-stream",
+                              base64.b64encode(data).decode(),
+                              memory.memories(uid), uname)
+    state["mood"] = result["mood"]
+    memory.save_chat(uid, uname, f"[File bheji: {file.filename}] {text.strip()}")
+    memory.save_chat(uid, "Noor", result["reply"])
+    return {"reply": result["reply"], "mood": state["mood"],
+            "color": brain.MOODS[state["mood"]]["color"], "action": None, "panel": None}
 
 
 @app.get("/reminders")

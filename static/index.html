@@ -44,9 +44,18 @@
           padding:13px 22px; cursor:pointer; font-size:15px;
           box-shadow:0 4px 16px rgba(139,92,246,.45); transition:transform .15s; }
   #send:active { transform:scale(.94); }
+  #attach { width:48px; height:48px; border-radius:50%; cursor:pointer; font-size:20px; flex-shrink:0;
+            border:1px solid #1f2937; background:#111827; color:#e5e7eb; }
+  #replyBar { display:none; margin:0 14px; padding:8px 12px; border-radius:12px; font-size:13px;
+              background:rgba(37,99,235,.22); border-left:3px solid #38bdf8; color:#cbd5e1;
+              align-items:center; gap:8px; }
+  #replyBar.show { display:flex; }
+  #replyBar span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #replyBar button { background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; }
+  .msg { cursor:pointer; }
   #whoami { font-size:13px; color:#94a3b8; cursor:pointer; }
   /* Browsing panel — logo/orb ke neeche wale hisay me kaam nazar aata hai */
-  #panel { position:absolute; left:12px; right:12px; bottom:10px; z-index:5;
+  #panel { position:absolute; left:12px; right:12px; bottom:10px; z-index:50; min-height:64px;
            background:rgba(10,15,30,.94); border:1px solid rgba(56,189,248,.45);
            border-radius:16px; padding:12px 14px; display:none;
            box-shadow:0 10px 34px rgba(0,0,0,.6); max-height:62%; overflow-y:auto; }
@@ -106,7 +115,10 @@
   </div>
 </div>
 <div id="chat"></div>
+<div id="replyBar"><span id="replyText"></span><button id="replyCancel">✕</button></div>
 <footer>
+  <button id="attach" title="File bhejo">📎</button>
+  <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.csv,.json" style="display:none">
   <button id="mic" title="Bolo">🎙️</button>
   <input id="text" placeholder="Noor se baat karo... (ya mic dabao)">
   <button id="send">Send ➤</button>
@@ -137,11 +149,22 @@ function setVoice(v){
   document.getElementById('vFemale').classList.toggle('active', v==='female');
   document.getElementById('vMale').classList.toggle('active', v==='male');
 }
+let replyTo = '';
 function addMsg(text, who){
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = text;
+  d.title = 'Reply karne ke liye tap karo';
+  d.onclick = () => {
+    replyTo = text;
+    document.getElementById('replyText').textContent = '↩ Reply: ' + text;
+    document.getElementById('replyBar').classList.add('show');
+    document.getElementById('text').focus();
+  };
   chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
 }
+document.getElementById('replyCancel').onclick = () => {
+  replyTo = ''; document.getElementById('replyBar').classList.remove('show');
+};
 async function fetchVoice(text, mood){
   const r = await fetch('/tts', {method:'POST', headers:headers(),
     body: JSON.stringify({text, voice, mood})});
@@ -232,7 +255,7 @@ function showWorking(text){
     label = '▶️ YouTube par search kar rahi hoon…';
   else if(/search|research|news|khabar|latest|rate|price|mausam|weather|google|website|brows|internet/.test(t))
     label = '🌐 Browsing kar rahi hoon… sources la rahi hoon';
-  if(!label) return false;
+  if(!label) label = '💭 Soch rahi hoon…';
   document.getElementById('panelTitle').textContent = 'Noor kaam kar rahi hai';
   document.getElementById('panelBody').innerHTML =
     '<div class="working"><div class="spinner"></div><div>' + label + '</div></div>';
@@ -282,7 +305,10 @@ function showPanel(p){
 }
 async function send(text){
   if(!text.trim()) return;
-  addMsg(text, 'me');
+  const quoted = replyTo;
+  replyTo = ''; document.getElementById('replyBar').classList.remove('show');
+  addMsg((quoted ? '↩ "' + quoted.slice(0, 60) + '"\n' : '') + text, 'me');
+  if(quoted) text = '[Is message ke reply me: "' + quoted + '"] ' + text;
   const working = showWorking(text);  // browsing/YouTube ka kaam foran panel me
   try{
     const r = await fetch('/chat', {method:'POST', headers:headers(),
@@ -301,6 +327,37 @@ async function send(text){
     addMsg('Sorry, abhi connection me masla aa gaya. Ek baar phir try karo.', 'noor');
   }
 }
+// File upload: 📎 se image/PDF/text bhejo, Noor parh kar jawab degi
+const fileInput = document.getElementById('fileInput');
+document.getElementById('attach').onclick = () => fileInput.click();
+fileInput.onchange = async () => {
+  const f = fileInput.files[0];
+  if(!f) return;
+  fileInput.value = '';
+  if(f.size > 4 * 1024 * 1024){ addMsg('File 4 MB se bari hai, chhoti bhejo.', 'noor'); return; }
+  const t = document.getElementById('text');
+  const question = t.value.trim(); t.value = '';
+  addMsg('📎 ' + f.name + (question ? '\n' + question : ''), 'me');
+  document.getElementById('panelTitle').textContent = 'Noor kaam kar rahi hai';
+  document.getElementById('panelBody').innerHTML =
+    '<div class="working"><div class="spinner"></div><div>📄 File parh rahi hoon: ' + esc(f.name) + '</div></div>';
+  panel.classList.add('show');
+  try{
+    const fd = new FormData();
+    fd.append('file', f); fd.append('text', question);
+    fd.append('user_id', myId); fd.append('name', myName);
+    const r = await fetch('/upload-chat', {method:'POST', body: fd});
+    const data = await r.json();
+    hidePanel();
+    moodColor = data.color || moodColor;
+    document.getElementById('mood').textContent = 'mood: ' + data.mood;
+    addMsg(data.reply, 'noor');
+    speak(data.reply, data.mood);
+  }catch(e){
+    hidePanel();
+    addMsg('Sorry, file nahi ja saki. Ek baar phir try karo.', 'noor');
+  }
+};
 document.getElementById('send').onclick = () => {
   const t = document.getElementById('text'); send(t.value); t.value='';
 };

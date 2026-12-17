@@ -151,3 +151,56 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
         except json.JSONDecodeError:
             pass
     return {"reply": raw.strip()[:500], "mood": "normal", "action": None, "remember": None}
+
+
+def think_file(user_text: str, filename: str, mime: str, data_b64: str,
+               memories: list, user_name: str = 'Zafar') -> dict:
+    """Upload ki gayi file (image/PDF/text) parho aur jawab do."""
+    import base64 as _b64
+    key = os.getenv("GEMINI_API_KEY_2", "") or GEMINI_KEY
+    if not key:
+        return {"reply": "File parhne ke liye dimaag connect nahi hai.", "mood": "fikarmand",
+                "action": None, "remember": None}
+    is_zafar = user_name.strip().lower().startswith("zafar")
+    who = "tumhara apna Zafar" if is_zafar else user_name
+    prompt = (
+        f"Tum NOOR ho, Zafarullah Shah ki AI agent. {who} ne ek file bheji hai: {filename}. "
+        "File ko gaur se parho/dekho aur Roman Urdu + English mix me jawab do, dost ki tarah. "
+        "Agar sawal na ho to file ka khulasa batao aur poochho kya karna hai is ke saath. "
+        f"Us ka sawal: {user_text or '(koi sawal nahi, file samjhao)'}\n"
+        'OUTPUT sirf JSON: {"reply": "...", "mood": "normal|pyar|khush|samjhana|naraz|mazahiya|fikarmand", "action": null, "remember": null}'
+    )
+    parts = [{"text": prompt}]
+    if mime.startswith("text/") or filename.lower().endswith((".txt", ".md", ".csv", ".json", ".py")):
+        try:
+            txt = _b64.b64decode(data_b64).decode("utf-8", "ignore")[:30000]
+            parts = [{"text": prompt + "\n\nFILE CONTENT:\n" + txt}]
+        except Exception:
+            pass
+    else:
+        parts.append({"inlineData": {"mimeType": mime, "data": data_b64}})
+    try:
+        r = requests.post(API_URL, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                          json={"contents": [{"parts": parts}],
+                                "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1200}},
+                          timeout=60)
+        if not r.ok:
+            detail = ""
+            try: detail = r.json()["error"]["message"][:200]
+            except Exception: detail = r.text[:200]
+            return {"reply": f"File nahi parh saki ({r.status_code}): {detail}", "mood": "fikarmand",
+                    "action": None, "remember": None}
+        raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as e:
+        return {"reply": f"File parhne me masla ho gaya: {e}", "mood": "fikarmand",
+                "action": None, "remember": None}
+    m = re.search(r"\{.*\}", raw, re.DOTALL)
+    if m:
+        try:
+            data = json.loads(m.group(0))
+            if data.get("mood") not in MOODS: data["mood"] = "normal"
+            data.setdefault("action", None); data.setdefault("remember", None)
+            return data
+        except json.JSONDecodeError:
+            pass
+    return {"reply": raw.strip()[:1500], "mood": "normal", "action": None, "remember": None}

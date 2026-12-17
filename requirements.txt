@@ -3,3 +3,4 @@ uvicorn
 requests
 edge-tts
 Pillow
+python-multipart

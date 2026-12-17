@@ -37,3 +37,11 @@ kab samjhana), yaad (memory), aur PC control.
 - Phase 3: push-to-talk har app se, floating bar
 - Phase 4: asal worker — documents, code help, research, study/viva mode, subah briefing
 - Phase 5: wake word ("Noor!"), phone remote, screen awareness, Gemini Live real-time voice
+
+
+## Browser Automation (PC version)
+Noor tumhare PC par asal browser khol kar website par signup/login/form bhar sakti hai.
+1. `browser_profile.example.json` ko copy karke `browser_profile.json` banao aur apni details bharo (ye file sirf tumhare PC par rehti hai, kahin upload nahi hoti).
+2. Noor ko bolo: "Is site par signup karo: https://example.com/signup"
+3. CAPTCHA aaye to Noor ruk jayegi — CAPTCHA tum khud solve karo ge, bypass nahi hota.
+Password kabhi chat me mat bhejna.

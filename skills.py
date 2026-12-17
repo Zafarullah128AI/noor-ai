@@ -69,6 +69,12 @@ def run_action(action: dict) -> str:
         if kind == "list_desktop":
             items = sorted(p.name for p in _desktop().iterdir())[:30]
             return "Desktop par ye hai: " + ", ".join(items) if items else "Desktop khaali hai."
+        if kind == "browser_task":
+            # PC browser automation: site kholna, signup/login form bharna
+            import browser_agent
+            return browser_agent.browser_task(
+                str(args.get("url", "")), str(args.get("task", "open")),
+                args.get("fields") or {})
         if kind == "lock_pc":
             subprocess.run("rundll32.exe user32.dll,LockWorkStation", shell=True)
             return "PC lock kar diya."

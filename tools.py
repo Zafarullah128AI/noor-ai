@@ -21,8 +21,39 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", _html.unescape(text)).strip()
 
 
+def tavily_search(query: str) -> list[dict]:
+    """Tavily API search (free 1000/month) — Vercel se bhi sahi results."""
+    import os
+    key = os.getenv("TAVILY_API_KEY", "")
+    if not key:
+        return []
+    try:
+        r = requests.post("https://api.tavily.com/search", timeout=25, json={
+            "api_key": key, "query": query, "max_results": 6,
+            "search_depth": "basic", "include_answer": True})
+        if not r.ok:
+            return []
+        data = r.json()
+        out = []
+        if data.get("answer"):
+            out.append({"title": "Short answer", "url": "", "snippet": data["answer"]})
+        for item in data.get("results", []):
+            out.append({"title": item.get("title", ""), "url": item.get("url", ""),
+                        "snippet": (item.get("content") or "")[:400]})
+        return out
+    except Exception:
+        return []
+
+
 def web_research(query: str, max_results: int = 5) -> str:
-    """DuckDuckGo se search karke top results ke title/snippet/link lao."""
+    """Pehle Tavily API, phir DuckDuckGo fallback."""
+    tav = tavily_search(query)
+    if tav:
+        lines = [f"SEARCH RESULTS for: {query}"]
+        for i, item in enumerate(tav[:max_results + 1], 1):
+            src = f" (Source: {item['url']})" if item["url"] else ""
+            lines.append(f"{i}. {item['title']}{src}\n   {item['snippet']}")
+        return "\n".join(lines)
     try:
         r = requests.get("https://html.duckduckgo.com/html/",
                          params={"q": query}, headers=HEADERS, timeout=15)

@@ -128,6 +128,7 @@
   <button id="screenBtn" title="Screen dikhao" style="width:48px;height:48px;border-radius:50%;cursor:pointer;font-size:20px;flex-shrink:0;background:#1e293b;color:#e2e8f0;border:1px solid #334155">📺</button>
   <input type="file" id="fileInput" accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.py" style="display:none">
   <button id="mic" title="Bolo">🎙️</button>
+  <button id="contBtn" title="Continuous voice baat" style="width:48px;height:48px;border-radius:50%;cursor:pointer;font-size:20px;flex-shrink:0;background:#1e293b;color:#e2e8f0;border:1px solid #334155">🎧</button>
   <input id="text" placeholder="Noor se baat karo... (ya mic dabao)">
   <button id="send">Send ➤</button>
 </footer>
@@ -289,6 +290,8 @@ async function speak(text, mood){
       });
     }catch(_){}
   }
+  speaking = false;
+  if(window._contVoice) setTimeout(() => { if(window._contVoice) startContListen(); }, 400);
   speaking = false;
 }
 // Reminders phone me permanent save (server ki temporary memory reset ho sakti hai)
@@ -589,6 +592,46 @@ if(SR){
 } else {
   micBtn.onclick = () => alert('Voice input ke liye Chrome browser use karo.');
 }
+
+// Continuous Voice: Noor se lagatar baat — bolo, woh jawab degi, phir khud sunegi.
+// Dusri website khol kar bhi baat jaari: "ye website kholo aur batao" bolo,
+// Noor panel me khol kar voice me batayegi, alag voice note ki zaroorat nahi.
+window._contVoice = false;
+let contRec = null;
+function startContListen(){
+  const SR2 = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR2 || !window._contVoice || speaking) return;
+  try{
+    contRec = new SR2(); contRec.lang = 'ur-PK'; contRec.interimResults = false;
+    contRec.onresult = e => {
+      const t = e.results[0][0].transcript;
+      if(/band karo|stop|ruk jao|ختم/.test(t.toLowerCase())){ document.getElementById('contBtn').click(); return; }
+      send(t);
+    };
+    contRec.onend = () => { if(window._contVoice && !speaking) setTimeout(startContListen, 600); };
+    contRec.onerror = () => { if(window._contVoice) setTimeout(startContListen, 1000); };
+    contRec.start();
+    document.getElementById('mic').classList.add('listening');
+  }catch(e){}
+}
+document.getElementById('contBtn').onclick = () => {
+  const btn = document.getElementById('contBtn');
+  if(window._contVoice){
+    window._contVoice = false;
+    if(contRec) try{ contRec.stop(); }catch(e){}
+    btn.style.background = '#1e293b';
+    document.getElementById('mic').classList.remove('listening');
+    addMsg('Continuous voice band kar di Zafar.', 'noor');
+    return;
+  }
+  const SR2 = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR2){ addMsg('Continuous voice ke liye Chrome browser use karo Zafar.', 'noor'); return; }
+  window._contVoice = true;
+  btn.style.background = '#16a34a';
+  addMsg('🎧 Continuous voice ON hai Zafar. Bas bolo — main jawab dungi aur phir khud sunungi. Website kholni ho to bolo "ye website kholo aur batao", main khol kar voice me bataungi. Band karne ke liye 🎧 dobara dabao ya bolo "band karo".', 'noor');
+  speak('Continuous voice on hai Zafar, bolo main sun rahi hoon.', 'khush');
+};
+
 // Particle orb — Noor ka chehra
 const cv = document.getElementById('orb'), ctx = cv.getContext('2d');
 let W, H, particles = [];

@@ -136,7 +136,7 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
     if tool_result:
         tool_block = (
             "\n\nTOOL RESULT (ye asal maloomat hai — isi ki bunyaad par jawab do, "
-            "source ka naam batao, aur ab koi naya tool/action mat mango, action null rakho):\n"
+            "source ka naam batao. Agar maloomat adhuri/ghalat lage to ek aur tool mango (behtar query ke saath), warna action null rakho aur mukammal jawab do):\n"
             + tool_result[:6000]
         )
     prompt = (

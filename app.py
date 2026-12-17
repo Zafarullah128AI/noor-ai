@@ -99,8 +99,12 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
     action = result.get("action")
     client_action = None
     panel = None
-    # JARVIS tool loop: internet/research tool chalao, result de kar asal jawab banwao
-    if action and action.get("type") in tools.SERVER_TOOLS:
+    # JARVIS agent loop: Noor khud plan karke ek ke baad ek tool chalati hai (max 3 rounds),
+    # result dekh kar agla step decide karti hai — bilkul asal agent ki tarah
+    tool_history = ""
+    for _round in range(3):
+        if not (action and action.get("type") in tools.SERVER_TOOLS):
+            break
         tool_result = tools.run_tool(action["type"], action.get("args") or {})
         if action["type"] in ("web_research", "deep_research", "read_website"):
             import re as _re
@@ -108,17 +112,18 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
                      _re.findall(r"- (.+?): .*?\(Source: (https?://[^)]+)\)", tool_result)]
             if action["type"] == "read_website":
                 links = [{"title": "Website kholo", "url": str((action.get("args") or {}).get("url", ""))}]
-            panel = {"kind": "research", "title": "🌐 Browsing: " + str((action.get("args") or {}).get("query") or (action.get("args") or {}).get("url", "")),
-                     "links": links[:5]}
+            if links:
+                panel = {"kind": "research",
+                         "title": "🌐 Browsing: " + str((action.get("args") or {}).get("query") or (action.get("args") or {}).get("url", "")),
+                         "links": links[:5]}
+        tool_history += f"\n\n[Tool: {action['type']}]\n" + tool_result[:7000]
         result2 = brain.think(text, memory.history(uid), memory.memories(uid),
-                              state["mood"], name, tool_result=tool_result)
+                              state["mood"], name, tool_result=tool_history)
         state["mood"] = result2["mood"]
         reply = result2["reply"]
         if result2.get("remember"):
             memory.remember(uid, result2["remember"])
         action = result2.get("action")
-        if action and action.get("type") in tools.SERVER_TOOLS:
-            action = None  # ek hi tool round, loop nahi
 
     client_action = None
     if action:

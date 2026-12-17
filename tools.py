@@ -41,10 +41,32 @@ def web_research(query: str, max_results: int = 5) -> str:
                 url = unquote(m.group(1))
             results.append(f"- {_clean(title)}: {_clean(snippet)[:280]} (Source: {url})")
         if not results:
-            return _bing_search(query, max_results)
+            return _lite_search(query, max_results)
         return "SEARCH RESULTS for '" + query + "':\n" + "\n".join(results)
     except Exception:
-        return _bing_search(query, max_results)
+        return _lite_search(query, max_results)
+
+
+def _lite_search(query: str, max_results: int = 5) -> str:
+    """DuckDuckGo Lite (html wala bot-check de to ye chalta hai)."""
+    try:
+        r = requests.get("https://lite.duckduckgo.com/lite/", params={"q": query},
+                         headers=HEADERS, timeout=15)
+        results = []
+        for url, title in re.findall(r'href="([^"]+)"[^>]*class=[\'"]result-link[\'"][^>]*>(.*?)</a>', r.text, flags=re.S):
+            url = _html.unescape(url)
+            m = re.search(r"uddg=([^&]+)", url)
+            if m:
+                from urllib.parse import unquote
+                url = unquote(m.group(1))
+            results.append(f"- {_clean(title)}: (Source: {url})")
+            if len(results) >= max_results:
+                break
+        if results:
+            return "SEARCH RESULTS for '" + query + "':\n" + "\n".join(results)
+    except Exception:
+        pass
+    return _bing_search(query, max_results)
 
 
 def _bing_search(query: str, max_results: int = 5) -> str:

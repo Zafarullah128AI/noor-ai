@@ -102,7 +102,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
     # JARVIS tool loop: internet/research tool chalao, result de kar asal jawab banwao
     if action and action.get("type") in tools.SERVER_TOOLS:
         tool_result = tools.run_tool(action["type"], action.get("args") or {})
-        if action["type"] in ("web_research", "read_website"):
+        if action["type"] in ("web_research", "deep_research", "read_website"):
             import re as _re
             links = [{"title": t.strip()[:90], "url": u} for t, u in
                      _re.findall(r"- (.+?): .*?\(Source: (https?://[^)]+)\)", tool_result)]

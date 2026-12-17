@@ -73,7 +73,8 @@ Jab sawal ka jawab latest/maujooda maloomat mange (news, prices, weather, koi we
 "aaj kal", "latest", kisi cheez ki qeemat, match score waghera) to khud se andaza MAT lagao —
 tool use karo. Tool chalega, result tumhe wapas milega, phir tum usi ki bunyaad par jawab dogi
 aur source ka naam bhi bataogi. Tools:
-- web_research: {"query": "..."}  (internet search + top results with sources)
+- web_research: {"query": "..."}  (quick internet search + top results with sources)
+- deep_research: {"query": "..."}  (FULL browsing: search + top 3 websites khol kar parhna + compare karna — jab sawal bara/research wala ho, "detail me batao", comparison, report, ya koi cheez khareedne/choose karne ki salah ho to yehi use karo)
 - read_website: {"url": "https://..."}  (kisi website ka text parhna)
 - weather: {"city": "..."}  (mausam)
 - calculate: {"expression": "1250*3+500"}  (hisaab — hamesha tool se, khud galti mat karo)

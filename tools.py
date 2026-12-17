@@ -12,7 +12,7 @@ import requests
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NoorAI/2.0"}
 # Tools jo server par chalte hain (result Noor ko wapas milta hai, phir wo jawab banati hai)
-SERVER_TOOLS = {"web_research", "read_website", "weather", "calculate", "current_time"}
+SERVER_TOOLS = {"web_research", "deep_research", "read_website", "weather", "calculate", "current_time"}
 
 
 def _clean(text: str) -> str:
@@ -111,6 +111,8 @@ def run_tool(name: str, args: dict) -> str:
     args = args or {}
     if name == "web_research":
         return web_research(str(args.get("query", "")))
+    if name == "deep_research":
+        return deep_research(str(args.get("query", "")))
     if name == "read_website":
         return read_website(str(args.get("url", "")))
     if name == "weather":
@@ -159,3 +161,18 @@ def youtube_search(query: str, limit: int = 5) -> list[dict]:
 def youtube_first(query: str) -> dict | None:
     results = youtube_search(query, limit=1)
     return results[0] if results else None
+
+
+def deep_research(query: str) -> str:
+    """Muse-style browsing: search karo, top websites khol kar parho, sab mila kar do.
+    Noor phir is par mabni jawab degi sources ke saath."""
+    search = web_research(query, max_results=6)
+    urls = re.findall(r"\(Source: (https?://[^)]+)\)", search)
+    pages = []
+    for url in urls[:3]:
+        content = read_website(url)
+        if content.startswith("WEBSITE CONTENT"):
+            pages.append(content[:3500])
+    if not pages:
+        return search
+    return search + "\n\n--- WEBSITES KHOL KAR PARHI GAYI ---\n\n" + "\n\n".join(pages)

@@ -19,11 +19,11 @@
   .voice-toggle button { background:#111827; color:#e5e7eb; border:1px solid #1f2937;
     padding:7px 16px; border-radius:999px; cursor:pointer; font-size:14px; }
   .voice-toggle button.active { background:#155eef; border-color:#155eef; }
-  #stage { flex:1; position:relative; }
-  canvas { position:absolute; inset:0; width:100%; height:100%; }
-  #mood { position:absolute; top:8px; left:50%; transform:translateX(-50%);
+  #stage { position:relative; height:0; }
+  canvas { display:none; }
+  #mood { display:none; position:absolute; top:8px; left:50%; transform:translateX(-50%);
           font-size:13px; letter-spacing:3px; color:#94a3b8; text-transform:uppercase; }
-  #chat { height:26vh; overflow-y:auto; padding:10px 22px; display:flex; flex-direction:column; gap:8px; }
+  #chat { flex:1; overflow-y:auto; padding:10px 22px; display:flex; flex-direction:column; gap:8px; }
   .msg { max-width:78%; padding:11px 15px; border-radius:18px; font-size:15px; line-height:1.5;
          box-shadow:0 4px 14px rgba(0,0,0,.35); animation:pop .25s ease; word-wrap:break-word; }
   @keyframes pop { from { opacity:0; transform:translateY(6px); } to { opacity:1; } }
@@ -55,10 +55,10 @@
   .msg { cursor:pointer; }
   #whoami { font-size:13px; color:#94a3b8; cursor:pointer; }
   /* Browsing panel — logo/orb ke neeche wale hisay me kaam nazar aata hai */
-  #panel { position:absolute; left:12px; right:12px; bottom:10px; z-index:50; min-height:64px;
+  #panel { position:fixed; left:12px; right:12px; bottom:96px; z-index:50; min-height:64px;
            background:rgba(10,15,30,.94); border:1px solid rgba(56,189,248,.45);
            border-radius:16px; padding:12px 14px; display:none;
-           box-shadow:0 10px 34px rgba(0,0,0,.6); max-height:62%; overflow-y:auto; }
+           box-shadow:0 10px 34px rgba(0,0,0,.6); max-height:68vh; overflow-y:auto; }
   #panel.show { display:block; animation:pop .3s ease; }
   #panelTitle { font-size:14px; font-weight:600; color:#7dd3fc; margin-bottom:8px;
                 padding-right:28px; word-wrap:break-word; }
@@ -87,7 +87,7 @@
     header { padding:10px 14px; flex-wrap:wrap; gap:6px; }
     header h1 { font-size:16px; letter-spacing:2px; }
     .voice-toggle button { padding:6px 12px; font-size:13px; }
-    #chat { height:34vh; padding:8px 12px; }
+    #chat { padding:8px 12px; }
     .msg { max-width:88%; font-size:15.5px; }
     footer { padding:10px 12px calc(14px + env(safe-area-inset-bottom)); gap:8px; }
     #mic { width:58px; height:58px; font-size:24px; flex-shrink:0; }
@@ -101,8 +101,10 @@
 </head>
 <body>
 <header>
-  <img src="/static/noor-avatar.webp" alt="Noor" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid #a855f7;box-shadow:0 0 28px rgba(168,85,247,.65)">
-  <h1>NOOR</h1><div id="jarvis" style="font-size:11px;letter-spacing:3px;opacity:.75">JARVIS MODE · FULL AI AGENT</div><div id="credit">Developed by <b>Zafar</b> 💗</div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="/static/noor-avatar.webp" alt="Noor" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #22d3ee;box-shadow:0 0 18px rgba(34,211,238,.7)">
+    <div><h1>NOOR</h1><div id="credit">Developed by <b>Zafar</b> 💗 · JARVIS MODE</div></div>
+  </div>
   <div id="whoami" title="Naam badalne ke liye tap karo"></div>
   <div class="voice-toggle">
     <button id="vFemale" class="active" onclick="setVoice('female')">♀ Female</button>

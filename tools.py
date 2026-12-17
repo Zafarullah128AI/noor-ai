@@ -66,6 +66,34 @@ def _lite_search(query: str, max_results: int = 5) -> str:
             return "SEARCH RESULTS for '" + query + "':\n" + "\n".join(results)
     except Exception:
         pass
+    return _brave_search(query, max_results)
+
+
+def _brave_search(query: str, max_results: int = 5) -> str:
+    """Brave Search (Pakistan results ache aate hain)."""
+    try:
+        r = requests.get("https://search.brave.com/search",
+                         params={"q": query, "country": "pk"},
+                         headers={**HEADERS, "Accept-Language": "en-PK"}, timeout=15)
+        seen, results = set(), []
+        for chunk in r.text.split("data-type=\"web\"")[1:]:
+            urls = [u for u in re.findall(r'href="(https?://[^"]+)"', chunk[:15000])
+                    if "brave.com" not in u and "youtube.com" not in u]
+            if not urls:
+                continue
+            url = _html.unescape(urls[0]).split("?")[0]
+            if url in seen:
+                continue
+            seen.add(url)
+            tm = re.search(r'class="[^"]*title[^"]*"[^>]*>(.*?)</', chunk[:15000], flags=re.S)
+            title = _clean(tm.group(1)) if tm else url
+            results.append(f"- {title}: (Source: {url})")
+            if len(results) >= max_results:
+                break
+        if results:
+            return "SEARCH RESULTS for '" + query + "':\n" + "\n".join(results)
+    except Exception:
+        pass
     return _bing_search(query, max_results)
 
 

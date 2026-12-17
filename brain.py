@@ -144,11 +144,12 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
         f"{user_name.upper()} KE BAARE ME YAAD:\n{mem_text}\n\n"
         f"AB TAK KI BAAT:\n{convo}{tool_block}\n\n{user_name}: {user_text}\n\nNoor (sirf JSON):"
     )
-    raw, err = _generate([{"text": prompt}], temperature=0.9, max_tokens=1600 if tool_result else 900)
+    raw, err = _generate([{"text": prompt}], temperature=0.9, max_tokens=2200 if tool_result else 900)
     if raw is None:
         return {"reply": f"Zafar, Google ke saare models abhi busy hain {err} — ek minute baad phir bolo, main yahin hoon.",
                 "mood": "fikarmand", "action": None, "remember": None}
 
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip())
     m = re.search(r"\{.*\}", raw, re.DOTALL)
     if m:
         try:
@@ -240,6 +241,7 @@ def think_file(user_text: str, filename: str, mime: str, data_b64: str,
     if raw is None:
         return {"reply": f"File nahi parh saki, Google ke models busy hain {err} — thodi der baad phir try karo.",
                 "mood": "fikarmand", "action": None, "remember": None}
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip())
     m = re.search(r"\{.*\}", raw, re.DOTALL)
     if m:
         try:

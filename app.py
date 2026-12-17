@@ -2,6 +2,7 @@
 import asyncio
 import io
 import os
+import requests
 import webbrowser
 from pathlib import Path
 

@@ -125,6 +125,7 @@
 <div id="replyBar"><span id="replyText"></span><button id="replyCancel">✕</button></div>
 <footer>
   <button id="attach" title="File bhejo">📎</button>
+  <button id="screenBtn" title="Screen dikhao" style="width:48px;height:48px;border-radius:50%;cursor:pointer;font-size:20px;flex-shrink:0;background:#1e293b;color:#e2e8f0;border:1px solid #334155">📺</button>
   <input type="file" id="fileInput" accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.py" style="display:none">
   <button id="mic" title="Bolo">🎙️</button>
   <input id="text" placeholder="Noor se baat karo... (ya mic dabao)">
@@ -391,6 +392,11 @@ function showPanel(p){
   });
 }
 async function send(text){
+  if(typeof screenStream !== 'undefined' && screenStream){
+    addMsg(text, 'me');
+    captureScreen('[Screen ' + screenMode + '] ' + text + ' — meri screen dekh kar jawab do. Guide mode ho to step-by-step batao kahan click karun.');
+    return;
+  }
   if(!text.trim()) return;
   // "ye same task repeat karo" — pichla browsing/code task dobara chalao
   if(/repeat|dobara (ye|wahi|same)|same task/i.test(text) && !/https?:/.test(text)){
@@ -480,6 +486,70 @@ fileInput.onchange = async () => {
     addMsg('Sorry, file nahi ja saki. Ek baar phir try karo.', 'noor');
   }
 };
+
+// Screen Read: do mode — (1) Tum browsing karo, Noor screen dekh kar bataye
+// (2) Noor guide mode: Noor step-by-step bataye kahan click karna hai
+let screenStream = null, screenMode = 'watch', screenTimer = null;
+const screenBtn = document.getElementById('screenBtn');
+async function captureScreen(question){
+  if(!screenStream) return;
+  const track = screenStream.getVideoTracks()[0];
+  const video = document.createElement('video');
+  video.srcObject = screenStream; video.muted = true;
+  await video.play();
+  await new Promise(r => setTimeout(r, 300));
+  const cv = document.createElement('canvas');
+  const scale = Math.min(1, 1280 / Math.max(video.videoWidth, 1));
+  cv.width = Math.round(video.videoWidth * scale);
+  cv.height = Math.round(video.videoHeight * scale);
+  cv.getContext('2d').drawImage(video, 0, 0, cv.width, cv.height);
+  const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.8));
+  if(!blob) return;
+  const fd = new FormData();
+  fd.append('file', new File([blob], 'screen.jpg', {type:'image/jpeg'}));
+  fd.append('text', question);
+  fd.append('user_id', myId); fd.append('name', myName);
+  try{
+    const r = await fetch('/upload-chat', {method:'POST', headers:{'x-noor-pin': noorPin}, body: fd});
+    const data = await r.json();
+    addMsg(data.reply, 'noor');
+    speak(data.reply, data.mood);
+  }catch(e){}
+}
+screenBtn.onclick = async () => {
+  if(screenStream){
+    screenStream.getTracks().forEach(t => t.stop());
+    screenStream = null; clearInterval(screenTimer);
+    screenBtn.style.background = '#1e293b';
+    addMsg('Screen sharing band kar di Zafar.', 'noor');
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
+    addMsg('Zafar, is browser me screen sharing nahi chalti. PC par Chrome me kholo, ya screenshot bhej do 📎 se — main parh dungi.', 'noor');
+    return;
+  }
+  const modeChoice = prompt('Mode chuno:\n1 = Tum browsing karo, main screen dekh kar bataun\n2 = Main guide karun, step-by-step bataun kahan click karna hai\n\n1 ya 2 likho', '1');
+  screenMode = (modeChoice === '2') ? 'guide' : 'watch';
+  try{
+    screenStream = await navigator.mediaDevices.getDisplayMedia({video:true});
+  }catch(e){
+    addMsg('Screen sharing cancel ho gayi.', 'noor'); return;
+  }
+  screenBtn.style.background = '#dc2626';
+  screenStream.getVideoTracks()[0].onended = () => screenBtn.onclick();
+  if(screenMode === 'guide'){
+    addMsg('Guide mode ON hai Zafar. Batao kya karna hai, main screen dekh kar step-by-step bataungi kahan click karna hai. Har step ke baad "ho gaya" bolo, main dobara screen dekhungi.', 'noor');
+    speak('Guide mode on hai Zafar. Batao kya karna hai, main step by step bataungi.', 'khush');
+  } else {
+    addMsg('Screen dekh rahi hoon Zafar. Tum browsing karo, main har kuch seconds me screen dekh kar important cheez bataungi. Kuch poochna ho to likh kar bhejo, main screen dekh kar jawab dungi.', 'noor');
+    speak('Screen dekh rahi hoon Zafar, tum browsing karo.', 'khush');
+    screenTimer = setInterval(() => captureScreen('[Screen watch] Meri screen par abhi kya hai? Sirf important cheez 1-2 line me batao. Kuch khaas na ho to sirf "kuch khaas nahi" bolo.'), 20000);
+  }
+  captureScreen(screenMode === 'guide'
+    ? '[Screen guide] Meri screen dekho aur batao is par kya hai, main kya kar sakta hoon yahan.'
+    : '[Screen watch] Meri screen par abhi kya hai? 1-2 line me batao.');
+};
+
 // Wake word: "Hey Noor" bolo, Noor sunna shuru kar degi (browser speech)
 let wakeOn = false;
 function startWake(){

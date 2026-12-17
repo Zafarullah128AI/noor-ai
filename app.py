@@ -125,6 +125,15 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
             memory.remember(uid, result2["remember"])
         action = result2.get("action")
 
+    # Rounds khatam: jo maloomat mili usi par final jawab lazmi do (adhura nahi chhorna)
+    if tool_history and action and action.get("type") in tools.SERVER_TOOLS | {"open_app", "open_url", "web_search"}:
+        result3 = brain.think(text + " [Ab final jawab do jo maloomat mili hai usi par, koi tool/action mat mango, action null rakho]",
+                              memory.history(uid), memory.memories(uid), state["mood"], name,
+                              tool_result=tool_history)
+        state["mood"] = result3["mood"]
+        reply = result3["reply"]
+        action = None
+
     client_action = None
     if action:
         atype, aargs = action.get("type"), action.get("args") or {}

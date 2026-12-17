@@ -118,7 +118,7 @@
 <div id="replyBar"><span id="replyText"></span><button id="replyCancel">✕</button></div>
 <footer>
   <button id="attach" title="File bhejo">📎</button>
-  <input type="file" id="fileInput" accept="image/*,.pdf,.txt,.md,.csv,.json" style="display:none">
+  <input type="file" id="fileInput" accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.py" style="display:none">
   <button id="mic" title="Bolo">🎙️</button>
   <input id="text" placeholder="Noor se baat karo... (ya mic dabao)">
   <button id="send">Send ➤</button>
@@ -327,16 +327,38 @@ async function send(text){
     addMsg('Sorry, abhi connection me masla aa gaya. Ek baar phir try karo.', 'noor');
   }
 }
-// File upload: 📎 se image/PDF/text bhejo, Noor parh kar jawab degi
+// File upload: 📎 se image/PDF/Word/text bhejo, Noor parh kar jawab degi
 const fileInput = document.getElementById('fileInput');
 document.getElementById('attach').onclick = () => fileInput.click();
+// Phone ki photo aksar 4 MB se bari hoti hai — bhejne se pehle khud chhoti kar do,
+// taake "file bari hai" wala error hi na aaye. Text/screenshot parhne ke liye
+// 1920px kaafi hai.
+async function shrinkImage(f){
+  try{
+    const bmp = await createImageBitmap(f);
+    const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+    if(scale === 1 && f.size <= 1500 * 1024) return f;
+    const cv2 = document.createElement('canvas');
+    cv2.width = Math.round(bmp.width * scale); cv2.height = Math.round(bmp.height * scale);
+    cv2.getContext('2d').drawImage(bmp, 0, 0, cv2.width, cv2.height);
+    const blob = await new Promise(res => cv2.toBlob(res, 'image/jpeg', 0.85));
+    if(!blob) return f;
+    return new File([blob], f.name.replace(/\.[^.]+$/, '') + '.jpg', {type:'image/jpeg'});
+  }catch(e){ return f; }
+}
 fileInput.onchange = async () => {
-  const f = fileInput.files[0];
+  let f = fileInput.files[0];
   if(!f) return;
   fileInput.value = '';
-  if(f.size > 4 * 1024 * 1024){ addMsg('File 4 MB se bari hai, chhoti bhejo.', 'noor'); return; }
+  if(f.type.startsWith('image/')) f = await shrinkImage(f);
+  if(f.size > 4 * 1024 * 1024){ addMsg('File 4 MB se bari hai, chhoti bhejo. (Photo ho to woh khud chhoti ho jati hai, PDF/Word 4 MB se chhota bhejo.)', 'noor'); return; }
   const t = document.getElementById('text');
-  const question = t.value.trim(); t.value = '';
+  let question = t.value.trim(); t.value = '';
+  // Reply wali patti lagi ho to file ke saath woh context bhi jaye
+  if(replyTo){
+    question = '[Is message ke reply me: "' + replyTo + '"] ' + question;
+    replyTo = ''; document.getElementById('replyBar').classList.remove('show');
+  }
   addMsg('📎 ' + f.name + (question ? '\n' + question : ''), 'me');
   document.getElementById('panelTitle').textContent = 'Noor kaam kar rahi hai';
   document.getElementById('panelBody').innerHTML =
@@ -347,6 +369,7 @@ fileInput.onchange = async () => {
     fd.append('file', f); fd.append('text', question);
     fd.append('user_id', myId); fd.append('name', myName);
     const r = await fetch('/upload-chat', {method:'POST', body: fd});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     hidePanel();
     moodColor = data.color || moodColor;

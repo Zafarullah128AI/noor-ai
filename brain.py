@@ -153,9 +153,32 @@ def think(user_text: str, history: list, memories: list, current_mood: str, user
     return {"reply": raw.strip()[:500], "mood": "normal", "action": None, "remember": None}
 
 
+_EXT_MIME = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg",
+             ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif",
+             ".heic": "image/heic", ".heif": "image/heif"}
+_SUPPORTED_INLINE = set(_EXT_MIME.values())
+
+
+def _docx_text(data: bytes) -> str:
+    """Word .docx ke andar se text nikalo (koi extra library nahi chahiye)."""
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        xml = z.read("word/document.xml")
+    root = ET.fromstring(xml)
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    paras = []
+    for p in root.iter(ns + "p"):
+        line = "".join(t.text or "" for t in p.iter(ns + "t"))
+        if line.strip():
+            paras.append(line)
+    return "\n".join(paras)
+
+
 def think_file(user_text: str, filename: str, mime: str, data_b64: str,
                memories: list, user_name: str = 'Zafar') -> dict:
-    """Upload ki gayi file (image/PDF/text) parho aur jawab do."""
+    """Upload ki gayi file (image/PDF/text/Word) parho aur jawab do."""
     import base64 as _b64
     key = os.getenv("GEMINI_API_KEY_2", "") or GEMINI_KEY
     if not key:
@@ -171,14 +194,31 @@ def think_file(user_text: str, filename: str, mime: str, data_b64: str,
         'OUTPUT sirf JSON: {"reply": "...", "mood": "normal|pyar|khush|samjhana|naraz|mazahiya|fikarmand", "action": null, "remember": null}'
     )
     parts = [{"text": prompt}]
-    if mime.startswith("text/") or filename.lower().endswith((".txt", ".md", ".csv", ".json", ".py")):
+    fname = filename.lower()
+    # Phone/browser kabhi mime ghalat bhejta hai (octet-stream) — extension se theek karo
+    ext = "." + fname.rsplit(".", 1)[-1] if "." in fname else ""
+    if mime in ("", "application/octet-stream", "image/jpg"):
+        mime = _EXT_MIME.get(ext, "image/jpeg" if mime == "image/jpg" else mime)
+    if fname.endswith(".docx"):
+        try:
+            txt = _docx_text(_b64.b64decode(data_b64))[:30000]
+            if not txt.strip():
+                raise ValueError("empty")
+            parts = [{"text": prompt + "\n\nFILE CONTENT:\n" + txt}]
+        except Exception:
+            return {"reply": "Ye Word file parh nahi saki. PDF bana kar bhej do, woh parh lungi.",
+                    "mood": "fikarmand", "action": None, "remember": None}
+    elif mime.startswith("text/") or fname.endswith((".txt", ".md", ".csv", ".json", ".py")):
         try:
             txt = _b64.b64decode(data_b64).decode("utf-8", "ignore")[:30000]
             parts = [{"text": prompt + "\n\nFILE CONTENT:\n" + txt}]
         except Exception:
             pass
-    else:
+    elif mime in _SUPPORTED_INLINE:
         parts.append({"inlineData": {"mimeType": mime, "data": data_b64}})
+    else:
+        return {"reply": "Is type ki file abhi nahi parh sakti. Image, PDF, Word (.docx) ya text file bhejo.",
+                "mood": "fikarmand", "action": None, "remember": None}
     try:
         r = requests.post(API_URL, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
                           json={"contents": [{"parts": parts}],

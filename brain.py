@@ -22,7 +22,7 @@ def _generate(parts, temperature=0.9, max_tokens=900):
             try:
                 r = requests.post(url, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
                                   json={"contents": [{"parts": parts}],
-                                        "generationConfig": {"temperature": temperature,
+                                        "generationConfig": {"temperature": temperature, "responseMimeType": "application/json",
                                                              "maxOutputTokens": max_tokens}},
                                   timeout=45)
                 if r.ok:

@@ -105,7 +105,20 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
     for _round in range(3):
         if not (action and action.get("type") in tools.SERVER_TOOLS):
             break
-        tool_result = tools.run_tool(action["type"], action.get("args") or {})
+        if action["type"] in ("web_research", "deep_research"):
+            # Pehle Google grounding (asal Google search), fail ho to apna search engine
+            gtext, glinks = brain.grounded_research(str((action.get("args") or {}).get("query", "")))
+            if gtext:
+                tool_result = "GOOGLE SEARCH RESEARCH:\n" + gtext + "\nSources: " + \
+                    ", ".join(l["title"] + " (" + l["url"] + ")" for l in glinks)
+                if glinks:
+                    panel = {"kind": "research",
+                             "title": "🌐 Browsing: " + str((action.get("args") or {}).get("query", "")),
+                             "links": glinks[:5]}
+            else:
+                tool_result = tools.run_tool(action["type"], action.get("args") or {})
+        else:
+            tool_result = tools.run_tool(action["type"], action.get("args") or {})
         if action["type"] in ("web_research", "deep_research", "read_website"):
             import re as _re
             links = [{"title": t.strip()[:90], "url": u} for t, u in

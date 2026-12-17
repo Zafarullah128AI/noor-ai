@@ -254,3 +254,35 @@ def think_file(user_text: str, filename: str, mime: str, data_b64: str,
         except json.JSONDecodeError:
             pass
     return {"reply": raw.strip()[:1500], "mood": "normal", "action": None, "remember": None}
+
+
+def grounded_research(query: str):
+    """Google Search grounding: Gemini khud Google par search karke sources ke saath
+    maloomat lata hai — search engines ke block hone ka masla khatam.
+    Wapas: (text, links) ya (None, [])."""
+    keys = [k for k in (GEMINI_KEY, os.getenv("GEMINI_API_KEY_2", "")) if k]
+    for model in FALLBACK_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        for key in keys:
+            try:
+                r = requests.post(url, headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                                  json={"contents": [{"parts": [{"text":
+                                      "Search the web and give detailed, factual information with "
+                                      "specific names, prices and numbers where relevant about: " + query}]}],
+                                        "tools": [{"google_search": {}}],
+                                        "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2000}},
+                                  timeout=60)
+                if not r.ok:
+                    continue
+                cand = r.json()["candidates"][0]
+                text = "".join(p.get("text", "") for p in cand["content"]["parts"])
+                links = []
+                for chunk in (cand.get("groundingMetadata") or {}).get("groundingChunks", []):
+                    web = chunk.get("web") or {}
+                    if web.get("uri"):
+                        links.append({"title": (web.get("title") or web["uri"])[:90], "url": web["uri"]})
+                if text.strip():
+                    return text.strip(), links[:6]
+            except Exception:
+                continue
+    return None, []

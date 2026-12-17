@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 import brain
+import coder
 import memory
 import skills
 import tools
@@ -172,6 +173,27 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
                             for r in (inp.reminders or []) if isinstance(r, dict))
             ok = memory.complete_reminder(uid, str(aargs.get("text", ""))) or ok_client
             reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
+        elif atype == "code_task":
+            # Coding agent loop: chalao -> error aaye to Noor khud theek kare (max 3 try)
+            code = str(aargs.get("code", ""))
+            task_desc = str(aargs.get("task", text))
+            ok, output = coder.run_python(code)
+            tries = 1
+            while not ok and tries < 3:
+                fix = brain.think(
+                    f"Code task: {task_desc}\nTumhara code:\n{code}\nError: {output}\n"
+                    "Code theek karke dobara code_task action me bhejo.",
+                    memory.history(uid), memory.memories(uid), state["mood"], name)
+                fact = fix.get("action") or {}
+                if fact.get("type") != "code_task":
+                    break
+                code = str((fact.get("args") or {}).get("code", code))
+                ok, output = coder.run_python(code)
+                tries += 1
+            panel = {"kind": "code", "title": f"💻 Coding Agent ({tries} try, {'chal gaya ✅' if ok else 'error ❌'})",
+                     "code": code, "output": output}
+            reply = (f"Zafar, code likh kar chala bhi diya ({tries} try me). Output: {output[:300]}"
+                     if ok else f"Zafar, code {tries} dafa try kiya lekin error aa raha hai: {output[:200]}")
         elif atype == "youtube_search":
             query = str(aargs.get("query", ""))
             results = tools.youtube_search(query, limit=5)

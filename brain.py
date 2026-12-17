@@ -64,6 +64,19 @@ def _generate(parts, temperature=0.9, max_tokens=900):
                     return r.json()["choices"][0]["message"]["content"], None
             except Exception:
                 pass
+    # Cerebras free bara model
+    cb_key = os.getenv("CEREBRAS_API_KEY", "")
+    if cb_key and text_parts:
+        try:
+            r = requests.post("https://api.cerebras.ai/v1/chat/completions",
+                              headers={"Authorization": f"Bearer {cb_key}"}, timeout=45,
+                              json={"model": "llama-3.3-70b",
+                                    "messages": [{"role": "user", "content": "\n".join(text_parts)}],
+                                    "temperature": temperature, "max_tokens": max_tokens})
+            if r.ok:
+                return r.json()["choices"][0]["message"]["content"], None
+        except Exception:
+            pass
     return None, last
 
 # Mood -> voice style (edge-tts rate/pitch) + orb color (UI)

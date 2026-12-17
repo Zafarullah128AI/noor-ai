@@ -31,8 +31,10 @@ NOOR_PIN = os.getenv("NOOR_PIN", "")  # Live version par PIN lazmi, taake key ko
 
 
 def check_pin(pin: str | None):
-    # Zafar ki marzi: koi PIN/code nahi, link se seedha chale
-    return
+    # Private mode: NOOR_PIN set ho to sahi PIN lazmi (Zafar ki marzi 17 Dec)
+    expected = os.getenv("NOOR_PIN", "")
+    if expected and pin != expected:
+        raise HTTPException(status_code=401, detail="PIN ghalat hai")
 
 # Dono awazein: female + male (Urdu Pakistani + English)
 VOICES = {
@@ -390,7 +392,9 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
 
 @app.post("/upload-chat")
 async def upload_chat(file: UploadFile = File(...), text: str = Form(""),
-                      user_id: str = Form("zafar"), name: str = Form("Zafar")):
+                      user_id: str = Form("zafar"), name: str = Form("Zafar"),
+                      x_noor_pin: str | None = Header(default=None)):
+    check_pin(x_noor_pin)
     """File upload: image/PDF/text Noor parh kar jawab degi (max 4 MB)."""
     import base64
     data = await file.read()

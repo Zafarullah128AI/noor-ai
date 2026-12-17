@@ -142,7 +142,18 @@ function setupIdentity(force){
 }
 document.getElementById('whoami').onclick = () => setupIdentity(true);
 setupIdentity(false);
-function headers(){ return {'Content-Type':'application/json'}; }
+ensurePin();
+let noorPin = localStorage.getItem('noor_pin') || '';
+function headers(){ return {'Content-Type':'application/json', 'x-noor-pin': noorPin}; }
+async function ensurePin(){
+  // PIN check: ghalat ho to poochho, sahi ho to phone me save
+  const r = await fetch('/chat', {method:'POST', headers:headers(),
+    body: JSON.stringify({text:'', user_id: myId, name: myName})});
+  if(r.status === 401){
+    const p = prompt('Noor private hai. PIN likho:');
+    if(p){ noorPin = p.trim(); localStorage.setItem('noor_pin', noorPin); return ensurePin(); }
+  }
+}
 
 function setVoice(v){
   voice = v;
@@ -376,7 +387,7 @@ fileInput.onchange = async () => {
     const fd = new FormData();
     fd.append('file', f); fd.append('text', question);
     fd.append('user_id', myId); fd.append('name', myName);
-    const r = await fetch('/upload-chat', {method:'POST', body: fd});
+    const r = await fetch('/upload-chat', {method:'POST', headers:{'x-noor-pin': noorPin}, body: fd});
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     hidePanel();

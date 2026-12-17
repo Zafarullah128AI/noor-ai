@@ -556,6 +556,7 @@ let t = 0;
   ctx.beginPath(); ctx.arc(cx,cy,base*0.55,0,Math.PI*2); ctx.fill();
   requestAnimationFrame(draw);
 })();
+cloudLoad();
 window._restoring = true;
 loadChat().slice(-30).forEach(m => addMsg(m.text, m.role === 'Noor' ? 'noor' : 'me'));
 addMsg('Assalam-o-Alaikum ' + myName + '! Main Noor hoon, tumhari JARVIS agent. Internet research, weather, hisaab, reminders — sab kar sakti hoon. Mic dabao aur baat karo, ya likh kar bhejo.', 'noor');

@@ -232,7 +232,14 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
             url = str(aargs.get("url", "")) if atype == "open_url" else \
                 "https://www.google.com/search?q=" + str(aargs.get("query", "")).replace(" ", "+")
             client_action = {"type": "open_url", "args": {"url": url}}
+            page_text = ""
+            if atype == "open_url" and url.startswith("http"):
+                try:
+                    page_text = tools.read_website(url)[:2500]
+                except Exception:
+                    page_text = ""
             panel = {"kind": "link", "title": "🌐 " + (str(aargs.get("query", "")) or url),
+                     "text": page_text or "Ye website Noor ke andar nahi khulti (site ne rok lagayi hai). Neeche button se browser me kholo, ya mujh se kaho main parh kar bata dun.",
                      "links": [{"title": "Browser me kholo", "url": url}]}
         elif atype in skills.CRITICAL:
             state["pending_critical"] = action

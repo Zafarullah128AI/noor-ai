@@ -33,6 +33,22 @@ def _generate(parts, temperature=0.9, max_tokens=900):
                     break  # is model par key badalna bekaar, agla model
             except Exception as e:
                 last = str(e)
+    # Aakhri sahara: Groq ka bara free model (agar key lagi ho)
+    groq_key = os.getenv("GROQ_API_KEY", "")
+    text_parts = [p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text")]
+    if groq_key and text_parts:
+        try:
+            r = requests.post("https://api.groq.com/openai/v1/chat/completions",
+                              headers={"Authorization": f"Bearer {groq_key}"}, timeout=45,
+                              json={"model": "llama-3.3-70b-versatile",
+                                    "messages": [{"role": "user", "content": "\n".join(text_parts)}],
+                                    "temperature": temperature, "max_tokens": max_tokens,
+                                    "response_format": {"type": "json_object"}})
+            if r.ok:
+                return r.json()["choices"][0]["message"]["content"], None
+            last = f"Groq ({r.status_code})"
+        except Exception as e:
+            last = str(e)
     return None, last
 
 # Mood -> voice style (edge-tts rate/pitch) + orb color (UI)

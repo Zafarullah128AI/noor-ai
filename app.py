@@ -451,7 +451,8 @@ def sync_get(user_id: str = "zafar", x_noor_pin: str | None = Header(default=Non
         r = requests.get(f"{base}/rest/v1/noor_data", headers=_sb_headers(),
                          params={"user_id": f"eq.{user_id}", "select": "*"}, timeout=15)
         rows = r.json() if r.ok else []
-        return {"cloud": True, "data": rows[0] if rows else None}
+        return {"cloud": r.ok, "status": r.status_code,
+                "data": rows[0] if rows else None}
     except Exception:
         return {"cloud": False}
 

@@ -89,10 +89,11 @@
     .voice-toggle button { padding:6px 12px; font-size:13px; }
     #chat { padding:8px 12px; }
     .msg { max-width:88%; font-size:15.5px; }
-    footer { padding:10px 12px calc(14px + env(safe-area-inset-bottom)); gap:8px; }
-    #mic { width:58px; height:58px; font-size:24px; flex-shrink:0; }
-    #text { padding:14px 16px; font-size:16px; }
-    #send { padding:13px 16px; }
+    footer { padding:8px 8px calc(10px + env(safe-area-inset-bottom)); gap:6px; flex-wrap:wrap; }
+    #attach, #screenBtn, #contBtn { width:40px !important; height:40px !important; font-size:17px !important; }
+    #mic { width:46px; height:46px; font-size:20px; flex-shrink:0; }
+    #text { padding:11px 14px; font-size:15px; flex:1 1 90px; order:5; }
+    #send { padding:11px 14px; font-size:14px; order:6; flex-shrink:0; }
   }
 
   #panel.fullscreen{position:fixed;inset:0;z-index:999;max-height:none;border-radius:0;overflow-y:auto;background:#0b1120;padding-top:56px}

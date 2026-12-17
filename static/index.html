@@ -110,6 +110,7 @@
   <div class="voice-toggle">
     <button id="vFemale" class="active" onclick="setVoice('female')">♀ Female</button>
     <button id="vMale" onclick="setVoice('male')">♂ Male</button>
+    <button id="resetBtn" title="Memory reset">🗑️ Reset</button>
   </div>
 </header>
 <div id="stage">
@@ -631,6 +632,20 @@ document.getElementById('contBtn').onclick = () => {
   btn.style.background = '#16a34a';
   addMsg('🎧 Continuous voice ON hai Zafar. Bas bolo — main jawab dungi aur phir khud sunungi. Website kholni ho to bolo "ye website kholo aur batao", main khol kar voice me bataungi. Band karne ke liye 🎧 dobara dabao ya bolo "band karo".', 'noor');
   speak('Continuous voice on hai Zafar, bolo main sun rahi hoon.', 'khush');
+};
+
+
+// Memory Reset: phone + cloud dono saaf
+document.getElementById('resetBtn').onclick = async () => {
+  if(!confirm('Noor ki saari memory aur chat reset kar dun? Ye wapas nahi aayegi.')) return;
+  Object.keys(localStorage).filter(k => k.startsWith('noor_')).forEach(k => {
+    if(k !== 'noor_pin') localStorage.removeItem(k);
+  });
+  try{
+    await fetch('/sync', {method:'POST', headers:{'Content-Type':'application/json','x-noor-pin':noorPin},
+      body: JSON.stringify({user_id: myId, chat: [], memories: [], reminders: []})});
+  }catch(e){}
+  location.reload();
 };
 
 // Particle orb — Noor ka chehra

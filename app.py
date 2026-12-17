@@ -446,7 +446,7 @@ def sync_get(user_id: str = "zafar", x_noor_pin: str | None = Header(default=Non
     check_pin(x_noor_pin)
     base = os.getenv("SUPABASE_URL", "")
     if not base:
-        return {"cloud": False}
+        return {"cloud": False, "debug": "no_url", "has_key": bool(os.getenv("SUPABASE_KEY"))}
     try:
         r = requests.get(f"{base}/rest/v1/noor_data", headers=_sb_headers(),
                          params={"user_id": f"eq.{user_id}", "select": "*"}, timeout=15)

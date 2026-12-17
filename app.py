@@ -186,6 +186,13 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
                             for r in (inp.reminders or []) if isinstance(r, dict))
             ok = memory.complete_reminder(uid, str(aargs.get("text", ""))) or ok_client
             reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
+        elif atype == "generate_image":
+            prompt = str(aargs.get("prompt", text))
+            from urllib.parse import quote as _q
+            img_url = f"https://image.pollinations.ai/prompt/{_q(prompt)}?width=1024&height=1024&nologo=true"
+            panel = {"kind": "image", "title": "🎨 Tasveer ban gayi", "url": img_url,
+                     "text": prompt}
+            reply = "Zafar, tasveer bana di hai, panel me dekho. Pasand na aaye to batao, dobara bana dungi."
         elif atype == "code_task":
             # Coding agent loop: chalao -> error aaye to Noor khud theek kare (max 3 try)
             code = str(aargs.get("code", ""))

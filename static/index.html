@@ -342,6 +342,10 @@ function showPanel(p){
     html += '<a class="plink" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' +
             encodeURIComponent(p.query || '') + '">🔎 YouTube par aur results dekho</a>';
   }
+  if(p.kind === 'image'){
+    html += '<img src="' + esc(p.url) + '" style="width:100%;border-radius:12px" alt="Noor ki tasveer">';
+    html += '<a class="plink" href="' + esc(p.url) + '" target="_blank">⬇️ Bari tasveer kholo / download karo</a>';
+  }
   if(p.kind === 'code'){
     html += '<div class="pnote">Code:</div><pre style="background:#020617;border:1px solid #1e293b;border-radius:10px;padding:10px;overflow-x:auto;font-size:12.5px;color:#a5f3fc;white-space:pre-wrap">' + esc(p.code) + '</pre>';
     html += '<div class="pnote">Output:</div><pre style="background:#052e16;border:1px solid #14532d;border-radius:10px;padding:10px;overflow-x:auto;font-size:13px;color:#bbf7d0;white-space:pre-wrap">' + esc(p.output) + '</pre>';
@@ -454,6 +458,28 @@ fileInput.onchange = async () => {
     addMsg('Sorry, file nahi ja saki. Ek baar phir try karo.', 'noor');
   }
 };
+// Wake word: "Hey Noor" bolo, Noor sunna shuru kar degi (browser speech)
+let wakeOn = false;
+function startWake(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR || wakeOn) return;
+  wakeOn = true;
+  const rec = new SR();
+  rec.lang = 'ur-PK'; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = (e) => {
+    const t = Array.from(e.results).map(r => r[0].transcript).join(' ').toLowerCase();
+    if(/hey noor|hi noor|noor suno|اے نور/.test(t)){
+      rec.stop(); wakeOn = false;
+      addMsg('Ji Zafar, sun rahi hoon — bolo?', 'noor');
+      document.getElementById('mic').click();
+      setTimeout(startWake, 8000);
+    }
+  };
+  rec.onend = () => { if(wakeOn){ try{ rec.start(); }catch(e){ wakeOn=false; } } };
+  rec.onerror = () => { wakeOn = false; };
+  try{ rec.start(); }catch(e){ wakeOn = false; }
+}
+document.addEventListener('click', function once(){ startWake(); document.removeEventListener('click', once); });
 document.getElementById('send').onclick = () => {
   const t = document.getElementById('text'); send(t.value); t.value='';
 };

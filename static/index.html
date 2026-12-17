@@ -94,10 +94,14 @@
     #text { padding:14px 16px; font-size:16px; }
     #send { padding:13px 16px; }
   }
+
+  #panel.fullscreen{position:fixed;inset:0;z-index:999;max-height:none;border-radius:0;overflow-y:auto}
+  #panel.fullscreen iframe{height:72vh !important}
 </style>
 </head>
 <body>
 <header>
+  <img src="/static/noor-avatar.webp" alt="Noor" style="width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid #a855f7;box-shadow:0 0 28px rgba(168,85,247,.65)">
   <h1>NOOR</h1><div id="jarvis" style="font-size:11px;letter-spacing:3px;opacity:.75">JARVIS MODE · FULL AI AGENT</div><div id="credit">Developed by <b>Zafar</b> 💗</div>
   <div id="whoami" title="Naam badalne ke liye tap karo"></div>
   <div class="voice-toggle">
@@ -109,6 +113,7 @@
   <canvas id="orb"></canvas>
   <div id="mood">mood: normal</div>
   <div id="panel">
+    <button id="panelExpand" title="Poora kholo" style="position:absolute;top:8px;right:44px;background:#1e293b;color:#e2e8f0;border:none;border-radius:8px;padding:4px 10px;cursor:pointer">⛶ Poora kholo</button>
     <button id="panelClose" title="Band karo">✕</button>
     <div id="panelTitle"></div>
     <div id="panelBody"></div>
@@ -142,9 +147,9 @@ function setupIdentity(force){
 }
 document.getElementById('whoami').onclick = () => setupIdentity(true);
 setupIdentity(false);
-ensurePin();
 let noorPin = localStorage.getItem('noor_pin') || '';
 function headers(){ return {'Content-Type':'application/json', 'x-noor-pin': noorPin}; }
+ensurePin();
 async function ensurePin(){
   // PIN check: ghalat ho to poochho, sahi ho to phone me save
   const r = await fetch('/chat', {method:'POST', headers:headers(),
@@ -161,6 +166,11 @@ function setVoice(v){
   document.getElementById('vMale').classList.toggle('active', v==='male');
 }
 let replyTo = '';
+function loadTasks(){ try{ return JSON.parse(localStorage.getItem('noor_tasks_'+myId)||'[]'); }catch(e){ return []; } }
+function saveTask(t){
+  const list = loadTasks(); list.push({text:t, at:Date.now()});
+  localStorage.setItem('noor_tasks_'+myId, JSON.stringify(list.slice(-30)));
+}
 // Chat + memory phone me permanent save — Noor purani baat nahi bhoolegi
 function loadChat(){ try{ return JSON.parse(localStorage.getItem('noor_chat_'+myId)||'[]'); }catch(e){ return []; } }
 function saveChat(list){ localStorage.setItem('noor_chat_'+myId, JSON.stringify(list.slice(-60))); }
@@ -171,16 +181,28 @@ function saveMemoryFact(fact){
   if(!list.includes(fact)){ list.push(fact); localStorage.setItem('noor_mem_'+myId, JSON.stringify(list.slice(-80))); }
 }
 function addMsg(text, who){
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:8px;align-items:flex-end;' + (who==='me' ? 'flex-direction:row-reverse;' : '');
+  if(who !== 'me'){
+    const av = document.createElement('img');
+    av.src = '/static/noor-avatar.webp'; av.alt = 'Noor';
+    av.style.cssText = 'width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #a855f7;flex:none';
+    row.appendChild(av);
+  }
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = text;
-  d.title = 'Reply karne ke liye tap karo';
-  d.onclick = () => {
+  const rb = document.createElement('button');
+  rb.textContent = '↩'; rb.title = 'Reply karo';
+  rb.style.cssText = 'background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px;flex:none';
+  const doReply = () => {
     replyTo = text;
     document.getElementById('replyText').textContent = '↩ Reply: ' + text;
     document.getElementById('replyBar').classList.add('show');
     document.getElementById('text').focus();
   };
-  chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+  rb.onclick = doReply; d.ondblclick = doReply;
+  row.appendChild(d); row.appendChild(rb);
+  chat.appendChild(row); chat.scrollTop = chat.scrollHeight;
   if(!window._restoring){
     const list = loadChat(); list.push({role: who==='me' ? myName : 'Noor', text});
     saveChat(list);
@@ -265,6 +287,11 @@ function applyReminderAction(action){
 }
 // Browsing panel: YouTube song yahin chalta hai, research links yahin dikhte hain
 const panel = document.getElementById('panel');
+document.getElementById('panelExpand').onclick = () => {
+  const p = document.getElementById('panel');
+  const full = p.classList.toggle('fullscreen');
+  document.getElementById('panelExpand').textContent = full ? '⛶ Chhota karo' : '⛶ Poora kholo';
+};
 document.getElementById('panelClose').onclick = () => {
   panel.classList.remove('show');
   document.getElementById('panelBody').innerHTML = '';  // video band
@@ -337,6 +364,17 @@ function showPanel(p){
 }
 async function send(text){
   if(!text.trim()) return;
+  // "ye same task repeat karo" — pichla browsing/code task dobara chalao
+  if(/repeat|dobara (ye|wahi|same)|same task/i.test(text) && !/https?:/.test(text)){
+    const tasks = loadTasks();
+    if(tasks.length){
+      const last = tasks[tasks.length-1].text;
+      addMsg(text, 'me');
+      addMsg('Theek hai, wahi task dobara kar rahi hoon: ' + last, 'noor');
+      return send(last);
+    }
+  }
+  if(/search|research|brows|website|site|youtube|code|program|analyze|kholo|chalao/i.test(text)) saveTask(text);
   const quoted = replyTo;
   replyTo = ''; document.getElementById('replyBar').classList.remove('show');
   addMsg((quoted ? '↩ "' + quoted.slice(0, 60) + '"\n' : '') + text, 'me');

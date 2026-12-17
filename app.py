@@ -63,6 +63,12 @@ class TTSIn(BaseModel):
     tts_model: str | None = None   # test ke liye specific TTS model
 
 
+@app.get("/static/noor-avatar.webp")
+def avatar():
+    return FileResponse(Path(__file__).parent / "static" / "noor-avatar.webp",
+                        media_type="image/webp")
+
+
 @app.get("/")
 def home():
     # Cache band: phone par hamesha latest Noor khule, purani screen na atke

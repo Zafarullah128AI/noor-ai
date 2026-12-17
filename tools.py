@@ -120,3 +120,20 @@ def run_tool(name: str, args: dict) -> str:
     if name == "current_time":
         return current_time()
     return f"Unknown tool: {name}"
+
+
+def youtube_first(query: str) -> dict | None:
+    """YouTube search ka pehla video (id + title) — Noor ke panel me play hoga."""
+    try:
+        r = requests.get("https://www.youtube.com/results",
+                         params={"search_query": query},
+                         headers={**HEADERS, "Accept-Language": "en-US"}, timeout=15)
+        if not r.ok:
+            return None
+        m = re.search(r'"videoId":"([\w-]{11})".*?"title":\{"runs":\[\{"text":"([^"]+)"',
+                      r.text, flags=re.S)
+        if not m:
+            return None
+        return {"video_id": m.group(1), "title": _html.unescape(m.group(2))}
+    except Exception:
+        return None

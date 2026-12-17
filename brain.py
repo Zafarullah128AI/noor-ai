@@ -64,7 +64,7 @@ Tum Zafar ke PC ko control kar sakti ho. Jab Zafar koi kaam kahe to action choos
 - open_app: {"app": "notepad|chrome|calculator|explorer|vscode|word|excel|powerpoint|paint|cmd|settings|spotify|whatsapp"}
 - open_url: {"url": "https://..."}
 - web_search: {"query": "..."}  (Google search khulegi)
-- youtube_search: {"query": "..."}  (gaana/video chalane ke liye)
+- youtube_search: {"query": "..."}  (gaana/video — mobile par Noor ke panel me video chal jayega, "laga diya" keh sakti ho)
 - create_note: {"title": "...", "text": "..."}  (Desktop par note file banegi)
 - system_info: {}  (time, date, battery, RAM)
 - screenshot: {}  (screen ki tasveer Desktop par save)

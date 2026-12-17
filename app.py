@@ -95,9 +95,19 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
         memory.remember(uid, result["remember"])
 
     action = result.get("action")
+    client_action = None
+    panel = None
     # JARVIS tool loop: internet/research tool chalao, result de kar asal jawab banwao
     if action and action.get("type") in tools.SERVER_TOOLS:
         tool_result = tools.run_tool(action["type"], action.get("args") or {})
+        if action["type"] in ("web_research", "read_website"):
+            import re as _re
+            links = [{"title": t.strip()[:90], "url": u} for t, u in
+                     _re.findall(r"- (.+?): .*?\(Source: (https?://[^)]+)\)", tool_result)]
+            if action["type"] == "read_website":
+                links = [{"title": "Website kholo", "url": str((action.get("args") or {}).get("url", ""))}]
+            panel = {"kind": "research", "title": "🌐 Browsing: " + str((action.get("args") or {}).get("query") or (action.get("args") or {}).get("url", "")),
+                     "links": links[:5]}
         result2 = brain.think(text, memory.history(uid), memory.memories(uid),
                               state["mood"], name, tool_result=tool_result)
         state["mood"] = result2["mood"]
@@ -133,16 +143,38 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
                             for r in (inp.reminders or []) if isinstance(r, dict))
             ok = memory.complete_reminder(uid, str(aargs.get("text", ""))) or ok_client
             reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
+        elif atype == "youtube_search":
+            query = str(aargs.get("query", ""))
+            vid = tools.youtube_first(query)
+            if vid:
+                client_action = {"type": "youtube_play", "args": {**vid, "query": query}}
+                panel = {"kind": "youtube", "title": "▶️ YouTube: " + vid["title"],
+                         "video_id": vid["video_id"], "query": query}
+            else:
+                client_action = {"type": "open_url", "args": {"url": "https://www.youtube.com/results?search_query=" + query.replace(" ", "+")}}
+                panel = {"kind": "link", "title": "▶️ YouTube search: " + query,
+                         "links": [{"title": "YouTube par kholo", "url": client_action["args"]["url"]}]}
+        elif atype in ("open_url", "web_search"):
+            url = str(aargs.get("url", "")) if atype == "open_url" else \
+                "https://www.google.com/search?q=" + str(aargs.get("query", "")).replace(" ", "+")
+            client_action = {"type": "open_url", "args": {"url": url}}
+            panel = {"kind": "link", "title": "🌐 " + (str(aargs.get("query", "")) or url),
+                     "links": [{"title": "Browser me kholo", "url": url}]}
         elif atype in skills.CRITICAL:
             state["pending_critical"] = action
             reply += " Pakka kar dun? 'Haan' bolo to kar dungi."
+        elif os.getenv("VERCEL"):
+            # Mobile/web par PC wale kaam nahi hote — jhoot nahi, saaf batao
+            reply += " Ye wala kaam tumhare PC par hoga, mobile link se nahi ho sakta."
+            panel = {"kind": "note", "title": "🖥️ PC action",
+                     "text": "Ye kaam Noor ke PC version se hoga. Mobile par main browsing, YouTube, research, weather aur reminders kar sakti hoon."}
         else:
             reply += " " + skills.run_action(action)
 
     memory.save_chat(uid, name, text)
     memory.save_chat(uid, "Noor", reply)
     return {"reply": reply, "mood": state["mood"], "action": client_action,
-            "color": brain.MOODS[state["mood"]]["color"]}
+            "color": brain.MOODS[state["mood"]]["color"], "panel": panel}
 
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)

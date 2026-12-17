@@ -45,6 +45,23 @@
           box-shadow:0 4px 16px rgba(139,92,246,.45); transition:transform .15s; }
   #send:active { transform:scale(.94); }
   #whoami { font-size:13px; color:#94a3b8; cursor:pointer; }
+  /* Browsing panel — logo/orb ke neeche wale hisay me kaam nazar aata hai */
+  #panel { position:absolute; left:12px; right:12px; bottom:10px; z-index:5;
+           background:rgba(10,15,30,.94); border:1px solid rgba(56,189,248,.45);
+           border-radius:16px; padding:12px 14px; display:none;
+           box-shadow:0 10px 34px rgba(0,0,0,.6); max-height:62%; overflow-y:auto; }
+  #panel.show { display:block; animation:pop .3s ease; }
+  #panelTitle { font-size:14px; font-weight:600; color:#7dd3fc; margin-bottom:8px;
+                padding-right:28px; word-wrap:break-word; }
+  #panelClose { position:absolute; top:8px; right:10px; background:none; border:none;
+                color:#94a3b8; font-size:18px; cursor:pointer; }
+  #panel iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:10px; background:#000; }
+  #panel a.plink { display:block; color:#e5e7eb; text-decoration:none; font-size:14px;
+                   padding:9px 11px; margin-top:7px; border-radius:10px;
+                   background:rgba(37,99,235,.25); border:1px solid rgba(56,189,248,.35);
+                   word-wrap:break-word; }
+  #panel a.plink:active { background:rgba(37,99,235,.5); }
+  #panel .ptext { font-size:14px; color:#cbd5e1; line-height:1.5; }
   #whoami b { color:#38bdf8; }
   @media (max-width: 640px) {
     header { padding:10px 14px; flex-wrap:wrap; gap:6px; }
@@ -71,6 +88,11 @@
 <div id="stage">
   <canvas id="orb"></canvas>
   <div id="mood">mood: normal</div>
+  <div id="panel">
+    <button id="panelClose" title="Band karo">✕</button>
+    <div id="panelTitle"></div>
+    <div id="panelBody"></div>
+  </div>
 </div>
 <div id="chat"></div>
 <footer>
@@ -183,6 +205,31 @@ function applyReminderAction(action){
     saveReminders(list.filter(r => !String(r.text).toLowerCase().includes(part)));
   }
 }
+// Browsing panel: YouTube song yahin chalta hai, research links yahin dikhte hain
+const panel = document.getElementById('panel');
+document.getElementById('panelClose').onclick = () => {
+  panel.classList.remove('show');
+  document.getElementById('panelBody').innerHTML = '';  // video band
+};
+function esc(t){ const d=document.createElement('div'); d.textContent=t||''; return d.innerHTML; }
+function showPanel(p){
+  if(!p) return;
+  document.getElementById('panelTitle').textContent = p.title || 'Noor browsing';
+  const body = document.getElementById('panelBody');
+  let html = '';
+  if(p.kind === 'youtube' && p.video_id){
+    html += '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(p.video_id) +
+            '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+    html += '<a class="plink" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' +
+            encodeURIComponent(p.query || '') + '">▶️ YouTube app me aur results dekho</a>';
+  }
+  if(p.text) html += '<div class="ptext">' + esc(p.text) + '</div>';
+  (p.links || []).forEach(l => {
+    if(l.url) html += '<a class="plink" target="_blank" rel="noopener" href="' + esc(l.url) + '">🔗 ' + esc(l.title) + '</a>';
+  });
+  body.innerHTML = html;
+  panel.classList.add('show');
+}
 async function send(text){
   if(!text.trim()) return;
   addMsg(text, 'me');
@@ -190,6 +237,7 @@ async function send(text){
     body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders()})});
   const data = await r.json();
   applyReminderAction(data.action);
+  showPanel(data.panel);
   moodColor = data.color || moodColor;
   document.getElementById('mood').textContent = 'mood: ' + data.mood;
   addMsg(data.reply, 'noor');

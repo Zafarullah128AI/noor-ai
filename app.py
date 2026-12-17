@@ -145,11 +145,13 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
             reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
         elif atype == "youtube_search":
             query = str(aargs.get("query", ""))
-            vid = tools.youtube_first(query)
+            results = tools.youtube_search(query, limit=5)
+            vid = results[0] if results else None
             if vid:
                 client_action = {"type": "youtube_play", "args": {**vid, "query": query}}
                 panel = {"kind": "youtube", "title": "▶️ YouTube: " + vid["title"],
-                         "video_id": vid["video_id"], "query": query}
+                         "video_id": vid["video_id"], "query": query,
+                         "results": results}
             else:
                 client_action = {"type": "open_url", "args": {"url": "https://www.youtube.com/results?search_query=" + query.replace(" ", "+")}}
                 panel = {"kind": "link", "title": "▶️ YouTube search: " + query,

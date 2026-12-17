@@ -122,18 +122,40 @@ def run_tool(name: str, args: dict) -> str:
     return f"Unknown tool: {name}"
 
 
-def youtube_first(query: str) -> dict | None:
-    """YouTube search ka pehla video (id + title) — Noor ke panel me play hoga."""
+def youtube_search(query: str, limit: int = 5) -> list[dict]:
+    """YouTube search ke top videos (id + title) — panel me list + pehla play hoga.
+
+    Sirf pehla video kaafi nahi: kuch videos embed band hoti hain ya ghalat
+    version nikal aata hai, is liye baaki results bhi panel me tappable hain.
+    """
     try:
         r = requests.get("https://www.youtube.com/results",
                          params={"search_query": query},
                          headers={**HEADERS, "Accept-Language": "en-US"}, timeout=15)
         if not r.ok:
-            return None
-        m = re.search(r'"videoId":"([\w-]{11})".*?"title":\{"runs":\[\{"text":"([^"]+)"',
-                      r.text, flags=re.S)
-        if not m:
-            return None
-        return {"video_id": m.group(1), "title": _html.unescape(m.group(2))}
+            return []
+        found, seen = [], set()
+        for m in re.finditer(
+                r'"videoId":"([\w-]{11})".{0,600}?"title":(?:\{"runs":\[\{"text":"([^"]+)"'
+                r'|\{"simpleText":"([^"]+)")',
+                r.text, flags=re.S):
+            vid = m.group(1)
+            if vid in seen:
+                continue
+            seen.add(vid)
+            title = _html.unescape(m.group(2) or m.group(3) or "YouTube video")
+            # Sirf \uXXXX JSON escapes saaf karo (poori string decode karne se
+            # Urdu/’ jaisay UTF-8 characters kharab ho jate hain)
+            title = re.sub(r"\\u([0-9a-fA-F]{4})",
+                           lambda mm: chr(int(mm.group(1), 16)), title)
+            found.append({"video_id": vid, "title": title[:110]})
+            if len(found) >= limit:
+                break
+        return found
     except Exception:
-        return None
+        return []
+
+
+def youtube_first(query: str) -> dict | None:
+    results = youtube_search(query, limit=1)
+    return results[0] if results else None

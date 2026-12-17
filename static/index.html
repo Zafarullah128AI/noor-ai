@@ -62,6 +62,17 @@
                    word-wrap:break-word; }
   #panel a.plink:active { background:rgba(37,99,235,.5); }
   #panel .ptext { font-size:14px; color:#cbd5e1; line-height:1.5; }
+  #panel .pnote { font-size:12.5px; color:#94a3b8; margin-top:7px; line-height:1.45; }
+  #panel button.ytitem { display:block; width:100%; text-align:left; color:#e5e7eb;
+                   font-size:14px; padding:9px 11px; margin-top:7px; border-radius:10px;
+                   background:rgba(37,99,235,.25); border:1px solid rgba(56,189,248,.35);
+                   cursor:pointer; word-wrap:break-word; }
+  #panel button.ytitem:active { background:rgba(37,99,235,.5); }
+  #panel .working { display:flex; align-items:center; gap:10px; font-size:14.5px; color:#cbd5e1; }
+  #panel .spinner { width:18px; height:18px; flex-shrink:0; border-radius:50%;
+                   border:3px solid rgba(56,189,248,.25); border-top-color:#38bdf8;
+                   animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
   #whoami b { color:#38bdf8; }
   @media (max-width: 640px) {
     header { padding:10px 14px; flex-wrap:wrap; gap:6px; }
@@ -212,36 +223,83 @@ document.getElementById('panelClose').onclick = () => {
   document.getElementById('panelBody').innerHTML = '';  // video band
 };
 function esc(t){ const d=document.createElement('div'); d.textContent=t||''; return d.innerHTML; }
+function escAttr(t){ return esc(t).replace(/"/g, '&quot;'); }
+// Kaam shuru hote hi panel me dikhao — jawab ka wait karte hue khali screen nahi
+function showWorking(text){
+  const t = text.toLowerCase();
+  let label = null;
+  if(/youtube|gaana|gana|song|qawwali|music|video laga|play kar/.test(t))
+    label = '▶️ YouTube par search kar rahi hoon…';
+  else if(/search|research|news|khabar|latest|rate|price|mausam|weather|google|website|brows|internet/.test(t))
+    label = '🌐 Browsing kar rahi hoon… sources la rahi hoon';
+  if(!label) return false;
+  document.getElementById('panelTitle').textContent = 'Noor kaam kar rahi hai';
+  document.getElementById('panelBody').innerHTML =
+    '<div class="working"><div class="spinner"></div><div>' + label + '</div></div>';
+  panel.classList.add('show');
+  return true;
+}
+function hidePanel(){
+  panel.classList.remove('show');
+  document.getElementById('panelBody').innerHTML = '';
+}
+function ytEmbed(videoId){
+  return '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoId) +
+         '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+}
 function showPanel(p){
   if(!p) return;
   document.getElementById('panelTitle').textContent = p.title || 'Noor browsing';
   const body = document.getElementById('panelBody');
   let html = '';
   if(p.kind === 'youtube' && p.video_id){
-    html += '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(p.video_id) +
-            '?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+    html += '<div id="ytPlayer">' + ytEmbed(p.video_id) + '</div>';
+    // Mobile browser sound ke saath khud play rokta hai — sach batao, tap se chalega
+    html += '<div class="pnote">Agar song khud start na ho to video par tap karo — mobile browser awaz wala autoplay rokta hai. Video "unavailable" aaye to neeche doosra result tap karo.</div>';
+    (p.results || []).slice(1).forEach(r => {
+      html += '<button class="ytitem" data-vid="' + escAttr(r.video_id) + '" data-title="' +
+              escAttr(r.title) + '">▶️ ' + esc(r.title) + '</button>';
+    });
+    html += '<a class="plink" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' +
+            encodeURIComponent(p.video_id) + '">▶️ Ye video YouTube app me kholo</a>';
     html += '<a class="plink" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' +
-            encodeURIComponent(p.query || '') + '">▶️ YouTube app me aur results dekho</a>';
+            encodeURIComponent(p.query || '') + '">🔎 YouTube par aur results dekho</a>';
   }
   if(p.text) html += '<div class="ptext">' + esc(p.text) + '</div>';
   (p.links || []).forEach(l => {
-    if(l.url) html += '<a class="plink" target="_blank" rel="noopener" href="' + esc(l.url) + '">🔗 ' + esc(l.title) + '</a>';
+    if(l.url) html += '<a class="plink" target="_blank" rel="noopener" href="' + escAttr(l.url) + '">🔗 ' + esc(l.title) + '</a>';
   });
   body.innerHTML = html;
   panel.classList.add('show');
+  // Doosra result tap karne par wahi panel me chal jaye (tap = play ki ijazat)
+  body.querySelectorAll('button.ytitem').forEach(btn => {
+    btn.onclick = () => {
+      document.getElementById('ytPlayer').innerHTML = ytEmbed(btn.dataset.vid);
+      document.getElementById('panelTitle').textContent = '▶️ YouTube: ' + btn.dataset.title;
+      panel.scrollTop = 0;
+    };
+  });
 }
 async function send(text){
   if(!text.trim()) return;
   addMsg(text, 'me');
-  const r = await fetch('/chat', {method:'POST', headers:headers(),
-    body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders()})});
-  const data = await r.json();
-  applyReminderAction(data.action);
-  showPanel(data.panel);
-  moodColor = data.color || moodColor;
-  document.getElementById('mood').textContent = 'mood: ' + data.mood;
-  addMsg(data.reply, 'noor');
-  speak(data.reply, data.mood);
+  const working = showWorking(text);  // browsing/YouTube ka kaam foran panel me
+  try{
+    const r = await fetch('/chat', {method:'POST', headers:headers(),
+      body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders()})});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    applyReminderAction(data.action);
+    if(data.panel) showPanel(data.panel);
+    else if(working) hidePanel();
+    moodColor = data.color || moodColor;
+    document.getElementById('mood').textContent = 'mood: ' + data.mood;
+    addMsg(data.reply, 'noor');
+    speak(data.reply, data.mood);
+  }catch(e){
+    if(working) hidePanel();
+    addMsg('Sorry, abhi connection me masla aa gaya. Ek baar phir try karo.', 'noor');
+  }
 }
 document.getElementById('send').onclick = () => {
   const t = document.getElementById('text'); send(t.value); t.value='';

@@ -164,12 +164,32 @@ async function speak(text, mood){
   }
   speaking = false;
 }
+// Reminders phone me permanent save (server ki temporary memory reset ho sakti hai)
+function loadReminders(){
+  try { return JSON.parse(localStorage.getItem('noor_reminders_' + myId) || '[]'); }
+  catch(e){ return []; }
+}
+function saveReminders(list){
+  localStorage.setItem('noor_reminders_' + myId, JSON.stringify(list.slice(0, 50)));
+}
+function applyReminderAction(action){
+  if(!action) return;
+  let list = loadReminders();
+  if(action.type === 'set_reminder' && action.args && action.args.text){
+    list.push({text: String(action.args.text), due: String(action.args.due || '')});
+    saveReminders(list);
+  } else if(action.type === 'complete_reminder' && action.args && action.args.text){
+    const part = String(action.args.text).toLowerCase();
+    saveReminders(list.filter(r => !String(r.text).toLowerCase().includes(part)));
+  }
+}
 async function send(text){
   if(!text.trim()) return;
   addMsg(text, 'me');
   const r = await fetch('/chat', {method:'POST', headers:headers(),
-    body: JSON.stringify({text, voice, user_id: myId, name: myName})});
+    body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders()})});
   const data = await r.json();
+  applyReminderAction(data.action);
   moodColor = data.color || moodColor;
   document.getElementById('mood').textContent = 'mood: ' + data.mood;
   addMsg(data.reply, 'noor');

@@ -45,6 +45,8 @@ class ChatIn(BaseModel):
     voice: str = "female"
     user_id: str = "zafar"
     name: str = "Zafar"
+    # Phone/browser me permanent save reminders (Vercel /tmp cold start par reset hota hai)
+    reminders: list[dict] | None = None
 
 
 class TTSIn(BaseModel):
@@ -106,20 +108,30 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
         if action and action.get("type") in tools.SERVER_TOOLS:
             action = None  # ek hi tool round, loop nahi
 
+    client_action = None
     if action:
         atype, aargs = action.get("type"), action.get("args") or {}
+        if atype in ("set_reminder", "complete_reminder"):
+            # Client isay apne phone ke localStorage me permanent save/remove karega
+            client_action = {"type": atype, "args": aargs}
         if atype == "set_reminder":
             memory.add_reminder(uid, str(aargs.get("text", "")), str(aargs.get("due", "")))
             reply += f" Reminder save kar liya: {aargs.get('text','')}" + (f" ({aargs['due']})" if aargs.get("due") else "") + "."
         elif atype == "list_reminders":
-            rems = memory.list_reminders(uid)
+            # Phone wali list asal hai (server /tmp reset ho sakta hai); na ho to server wali
+            rems = inp.reminders if inp.reminders is not None else memory.list_reminders(uid)
+            rems = [{"text": str(r.get("text", "")), "due": str(r.get("due", ""))}
+                    for r in rems if isinstance(r, dict) and r.get("text")][:50]
             if rems:
                 reply += " Tumhare pending kaam: " + "; ".join(
                     r["text"] + (f" ({r['due']})" if r["due"] else "") for r in rems) + "."
             else:
                 reply += " Abhi koi pending reminder nahi hai."
         elif atype == "complete_reminder":
-            ok = memory.complete_reminder(uid, str(aargs.get("text", "")))
+            part = str(aargs.get("text", "")).lower()
+            ok_client = any(part and part in str(r.get("text", "")).lower()
+                            for r in (inp.reminders or []) if isinstance(r, dict))
+            ok = memory.complete_reminder(uid, str(aargs.get("text", ""))) or ok_client
             reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
         elif atype in skills.CRITICAL:
             state["pending_critical"] = action
@@ -129,7 +141,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 
     memory.save_chat(uid, name, text)
     memory.save_chat(uid, "Noor", reply)
-    return {"reply": reply, "mood": state["mood"],
+    return {"reply": reply, "mood": state["mood"], "action": client_action,
             "color": brain.MOODS[state["mood"]]["color"]}
 
 

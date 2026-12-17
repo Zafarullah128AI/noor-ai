@@ -438,8 +438,10 @@ async def upload_chat(file: UploadFile = File(...), text: str = Form(""),
 # Cloud memory (Supabase): chat/memory/reminders har device par sync
 def _sb_headers():
     key = os.getenv("SUPABASE_KEY", "")
-    return {"apikey": key, "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json"}
+    h = {"apikey": key, "Content-Type": "application/json"}
+    if not key.startswith("sb_"):  # purani JWT keys ko Bearer chahiye, nayi sb_ keys ko nahi
+        h["Authorization"] = f"Bearer {key}"
+    return h
 
 
 @app.get("/sync")

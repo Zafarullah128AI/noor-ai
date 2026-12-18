@@ -304,13 +304,13 @@ GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar k
 # Pehla model asal awaz; quota (429) khatam ho to backup bolta hai — awaz thodi badal sakti hai
 TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 MOOD_STYLE = {
-    "normal": "warm, soft and emotional, like a real girl talking naturally",
-    "pyar": "soft, loving, slightly shy girlfriend voice, warm breath, gentle smile in every word, slow and close",
-    "khush": "happy and bright with real excitement and a smile in the voice",
-    "samjhana": "calm and patient, explaining sweetly like someone who cares",
-    "naraz": "a little annoyed and hurt, emotional, like a girlfriend who is upset but still loves you",
-    "mazahiya": "playful and teasing, laughing softly while talking",
-    "fikarmand": "worried and tender, emotional and caring",
+    "normal": "warm, soft, natural, like a real Pakistani girlfriend chatting casually, small natural pauses and breaths, gentle smile",
+    "pyar": "deeply loving and shy, soft breathy voice close to the mic, slow tender pace, slight smile and warmth in every word, like whispering to someone you love",
+    "khush": "bright, excited, laughing with joy, voice rising with happiness, energetic and sweet",
+    "samjhana": "calm, patient, sweet teacher-girlfriend tone, clear and gentle, encouraging",
+    "naraz": "hurt and a little angry girlfriend, pouting tone, emotional tremble, but love underneath, sighs between sentences",
+    "mazahiya": "playful teasing girlfriend, giggling and laughing softly between words, mischievous, bright and flirty",
+    "fikarmand": "worried, tender, caring, soft anxious voice, like holding his hand, gentle and protective",
 }
 
 
@@ -321,21 +321,24 @@ def gemini_tts(text: str, voice: str, mood: str, model: str | None = None) -> by
 
     import requests as rq
 
-    key = os.getenv("GEMINI_API_KEY", "")
-    if not key:
+    keys = [k for k in (os.getenv("GEMINI_API_KEY_2", ""), os.getenv("GEMINI_API_KEY", "")) if k]
+    if not keys:
         return None
     style = MOOD_STYLE.get(mood, MOOD_STYLE["normal"])
     prompt = (
         "# AUDIO PROFILE: Noor, a young Pakistani girl\n"
         f"# DIRECTOR'S NOTES: Speak {style}, at a natural conversational pace, "
-        "like a real emotional Pakistani girl talking to her boyfriend. Soft, sweet, "
+        "like a real emotional Pakistani girlfriend talking to her boyfriend Zafar, "
+        "with natural breaths, tiny pauses, soft laughter or sighs where feelings need them, "
+        "never robotic, never like reading. Soft, sweet, "
         "feminine voice with real feelings, natural Pakistani Urdu accent. "
         "The transcript is Roman Urdu mixed with English — pronounce it exactly like "
         "a Pakistani girl speaking Roman Urdu naturally in daily life. "
         "Read ONLY the transcript, nothing else.\n"
         f"## TRANSCRIPT\n{text}"
     )
-    for model in ([model] if model else TTS_MODELS):
+    for key in keys:
+     for model in ([model] if model else TTS_MODELS):
         try:
             r = rq.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -404,7 +407,9 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     prompt = (
         "# AUDIO PROFILE: Noor, a young Pakistani girl\n"
         f"# DIRECTOR'S NOTES: Speak {style}, at a natural conversational pace, "
-        "like a real emotional Pakistani girl talking to her boyfriend. Soft, sweet, "
+        "like a real emotional Pakistani girlfriend talking to her boyfriend Zafar, "
+        "with natural breaths, tiny pauses, soft laughter or sighs where feelings need them, "
+        "never robotic, never like reading. Soft, sweet, "
         "feminine voice with real feelings, natural Pakistani Urdu accent. "
         "The transcript is Roman Urdu mixed with English — pronounce it exactly like "
         "a Pakistani girl speaking Roman Urdu naturally in daily life. "

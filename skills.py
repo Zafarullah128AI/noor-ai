@@ -14,7 +14,7 @@ APPS = {
     "excel": "excel.exe", "powerpoint": "powerpnt.exe",
     "spotify": "spotify.exe", "whatsapp": "whatsapp:",
 }
-CRITICAL = {"shutdown_pc", "restart_pc"}
+CRITICAL = {"shutdown_pc", "restart_pc", "delete_file", "run_command"}
 
 
 def _desktop() -> Path:
@@ -99,6 +99,50 @@ def run_action(action: dict) -> str:
             if kind == "pc_drag":
                 return pc_control.drag(args.get("x1", 0), args.get("y1", 0),
                                        args.get("x2", 0), args.get("y2", 0))
+        if kind == "find_files":
+            q = str(args.get("query", "")).lower()
+            roots = [Path.home() / d for d in ("Desktop", "Documents", "Downloads")]
+            hits = []
+            for root in roots:
+                if root.exists():
+                    for f in root.rglob("*"):
+                        if q in f.name.lower():
+                            hits.append(str(f))
+                            if len(hits) >= 20: break
+            return "Files mili:\n" + "\n".join(hits) if hits else f"'{q}' naam ki koi file nahi mili."
+        if kind == "read_file":
+            fp = Path(str(args.get("path", ""))).expanduser()
+            if not fp.is_file(): return f"File nahi mili: {fp}"
+            return fp.read_text(encoding="utf-8", errors="ignore")[:4000]
+        if kind == "write_file":
+            fp = Path(str(args.get("path", ""))).expanduser()
+            if not str(fp).startswith(str(Path.home())):
+                fp = _desktop() / fp.name
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_text(str(args.get("text", "")), encoding="utf-8")
+            ok = fp.is_file() and fp.stat().st_size > 0
+            return f"File likh di aur verify bhi kar li: {fp}" if ok else "File likhne me masla aaya."
+        if kind == "move_file":
+            import shutil
+            src = Path(str(args.get("from", ""))).expanduser()
+            dst = Path(str(args.get("to", ""))).expanduser()
+            shutil.move(str(src), str(dst))
+            return f"Move ho gayi, verify: {dst} mojood hai." if dst.exists() else "Move confirm nahi hua."
+        if kind == "delete_file":
+            fp = Path(str(args.get("path", ""))).expanduser()
+            fp.unlink()
+            return f"Delete ho gayi: {fp}" if not fp.exists() else "Delete confirm nahi hua."
+        if kind == "run_command":
+            cmd = str(args.get("command", ""))
+            r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+            out = (r.stdout or r.stderr or "")[:3000]
+            return f"Command chal gayi (exit {r.returncode}):\n{out}"
+        if kind == "run_script":
+            code = str(args.get("code", ""))
+            tmp = _desktop() / "noor_script.py"
+            tmp.write_text(code, encoding="utf-8")
+            r = subprocess.run(["python", str(tmp)], capture_output=True, text=True, timeout=60)
+            return f"Script chali (exit {r.returncode}):\n{(r.stdout or r.stderr)[:3000]}"
         if kind == "lock_pc":
             subprocess.run("rundll32.exe user32.dll,LockWorkStation", shell=True)
             return "PC lock kar diya."

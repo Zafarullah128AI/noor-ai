@@ -3,6 +3,7 @@ Zafar ke PC par asal browser kholta hai: site open, form bharna, signup/login.
 Details Zafar ki apni file browser_profile.json se aati hain (chat se kabhi nahi).
 CAPTCHA aaye to ruk jata hai — Zafar khud solve karega, bypass nahi hota.
 """
+from pathlib import Path
 import json
 import os
 import time
@@ -73,8 +74,8 @@ def browser_task(url: str, task: str = "open", extra_fields: dict | None = None,
         return ("Pehle browser_profile.json banao (browser_profile.example.json copy karke "
                 "apni details bharo). Password chat me kabhi mat bhejna.")
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=headless)
-        page = browser.new_page()
+        ctx = p.chromium.launch_persistent_context(str(Path(__file__).parent / 'noor_browser_profile'), headless=headless)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
         try:
             page.goto(url, timeout=45000)
             page.wait_for_timeout(2000)
@@ -109,5 +110,5 @@ def browser_task(url: str, task: str = "open", extra_fields: dict | None = None,
             return f"Browser task me masla: {e}"
         finally:
             if headless:
-                browser.close()
+                ctx.close()
             # headless=False par browser khula rehta hai taake Zafar dekh sake

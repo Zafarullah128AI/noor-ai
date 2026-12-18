@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="/manifest.json">
 <title>Noor — Zafar ki AI Character</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',system-ui,sans-serif; }
@@ -320,6 +321,32 @@ function applyReminderAction(action){
   }
 }
 
+
+// Task history + plan save (phone me permanent)
+function recordTask(action){
+  if(!action || !action.type) return;
+  try{
+    const key='noor_history_'+myId;
+    const list=JSON.parse(localStorage.getItem(key)||'[]');
+    list.push({t:new Date().toLocaleString(), type:action.type,
+               detail:String((action.args&&(action.args.task||action.args.text||action.args.goal||action.args.query||action.args.url))||'')});
+    localStorage.setItem(key, JSON.stringify(list.slice(-100)));
+  }catch(e){}
+}
+function handlePlanHistory(action){
+  if(!action) return;
+  if(action.type==='save_plan'){
+    localStorage.setItem('noor_plan_'+myId, JSON.stringify(action.args));
+  } else if(action.type==='show_history'){
+    const list=JSON.parse(localStorage.getItem('noor_history_'+myId)||'[]');
+    const plan=JSON.parse(localStorage.getItem('noor_plan_'+myId)||'null');
+    let txt = plan ? ('🗂️ Aakhri plan: '+plan.goal+'\n'+plan.steps.map((s,i)=>(i+1)+'. '+s).join('\n')+'\n\n') : '';
+    txt += list.length ? list.slice(-20).map(h=>h.t+' — '+h.type+' '+h.detail).join('\n') : 'Abhi koi record nahi.';
+    showPanel({kind:'note', title:'📜 Task History', text:txt});
+  }
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
 // Alarm reminders: time aaye to awaz + notification (page khula ho to)
 function beepAlarm(){
   try{
@@ -460,7 +487,7 @@ async function send(text){
       body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders(), client_history: loadChat().slice(-21,-1), client_memories: loadMemories()})});
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
-    applyReminderAction(data.action);
+    applyReminderAction(data.action); recordTask(data.action); handlePlanHistory(data.action);
     saveMemoryFact(data.remember);
     if(data.panel) showPanel(data.panel);
     else if(working) hidePanel();

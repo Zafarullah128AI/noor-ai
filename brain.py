@@ -143,6 +143,9 @@ REMINDERS / TASKS:
 - list_reminders: {}  (saare pending kaam)
 - complete_reminder: {"text": "kaam ka hissa"}  (kaam ho gaya mark karna)
 
+PLANNING (bara kaam mile to):
+- make_plan: {"goal": "...", "steps": ["step1", "step2", ...]}  (3+ steps wala kaam ho to PEHLE plan banao, phir ek ek step karo; har step ke baad verify karo ke hua ya nahi, baghair verify 'ho gaya' mat kaho)
+- task_history: {}  (purane kaamon ka record dekhna ho to)
 IMPORTANT: Research/browsing/sawal-jawab ke liye PC actions (open_app waghera) KABHI mat mango — wo sirf tab jab Zafar wazeh tor par PC par app kholne ko kahe.
 
 KAAM (PC control):
@@ -164,6 +167,13 @@ Tum Zafar ke PC ko control kar sakti ho. Jab Zafar koi kaam kahe to action choos
 - pc_scroll: {"amount": -500}  (neeche scroll; upar ke liye positive)
 - pc_drag: {"x1":0,"y1":0,"x2":100,"y2":100}
 - browser_task: {"url": "https://...", "task": "open|signup|login|fill"}  (PC par asal browser khol kar site par signup/login/form bharna — details Zafar ki apni browser_profile.json file se aati hain, password kabhi chat me mat mango; CAPTCHA aaye to Zafar khud solve karega)
+- find_files: {"query": "naam ka hissa"}  (PC par file dhoondhna)
+- read_file: {"path": "C:/Users/.../file.txt"}  (file parhna)
+- write_file: {"path": "...", "text": "..."}  (file banana/likhna, khud verify hoti hai)
+- move_file: {"from": "...", "to": "..."}
+- delete_file: {"path": "..."}  (CRITICAL — pehle Zafar se poochha jayega)
+- run_command: {"command": "..."}  (CRITICAL — PC terminal command, pehle permission)
+- run_script: {"code": "python code"}  (asal PC par Python script chalana)
 - create_folder: {"name": "..."}  (Desktop par folder)
 - list_desktop: {}  (Desktop ki files)
 - lock_pc: {}  (PC lock)

@@ -70,6 +70,25 @@ def avatar():
                         media_type="image/webp")
 
 
+@app.get("/manifest.json")
+def manifest():
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"name": "Noor AI", "short_name": "Noor", "start_url": "/",
+        "display": "standalone", "background_color": "#0b1020", "theme_color": "#0b1020",
+        "icons": [{"src": "/static/noor-avatar.webp", "sizes": "512x512", "type": "image/webp"}]})
+
+
+@app.get("/sw.js")
+def service_worker():
+    from fastapi.responses import PlainTextResponse
+    return PlainTextResponse(
+        "self.addEventListener('install',e=>self.skipWaiting());"
+        "self.addEventListener('activate',e=>e.waitUntil(clients.claim()));"
+        "self.addEventListener('fetch',e=>{});"
+        "self.addEventListener('notificationclick',e=>{e.notification.close();clients.openWindow('/');});",
+        media_type="application/javascript")
+
+
 @app.get("/")
 def home():
     # Cache band: phone par hamesha latest Noor khule, purani screen na atke
@@ -187,6 +206,15 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
                             for r in (inp.reminders or []) if isinstance(r, dict))
             ok = memory.complete_reminder(uid, str(aargs.get("text", ""))) or ok_client
             reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
+        elif atype == "make_plan":
+            steps = [str(x) for x in (aargs.get("steps") or [])][:12]
+            panel = {"kind": "note", "title": "🗂️ Plan: " + str(aargs.get("goal", "")),
+                     "text": "\n".join(f"{i+1}. ⬜ {st}" for i, st in enumerate(steps))}
+            client_action = {"type": "save_plan", "args": {"goal": str(aargs.get("goal", "")), "steps": steps}}
+            reply += " Plan bana liya hai, panel me dekho. Ek ek step karke verify karti jaungi."
+        elif atype == "task_history":
+            client_action = {"type": "show_history", "args": {}}
+            reply += " Tumhare kaamon ka record panel me dikha rahi hoon."
         elif atype == "daily_briefing":
             rems = inp.reminders if inp.reminders is not None else memory.list_reminders(uid)
             rems = [r for r in rems if isinstance(r, dict) and r.get("text")][:10]

@@ -99,6 +99,52 @@
 
   #panel.fullscreen{position:fixed;inset:0;z-index:999;max-height:none;border-radius:0;overflow-y:auto;background:#0b1120;padding-top:56px}
   #panel.fullscreen iframe{height:74vh !important;background:#fff}
+
+  /* ===== Aurora Pearl theme (ChatGPT+DeepSeek+Muse agreed) — logo/features same ===== */
+  body { background:
+    radial-gradient(ellipse at 15% 10%, rgba(118,87,232,.35), transparent 55%),
+    radial-gradient(ellipse at 85% 15%, rgba(216,167,160,.22), transparent 50%),
+    radial-gradient(ellipse at 50% 110%, rgba(34,211,238,.18), transparent 55%),
+    linear-gradient(160deg, #241B2F 0%, #0B1020 55%, #070a14 100%); }
+  header { background:rgba(36,27,47,.55); backdrop-filter:blur(14px);
+           border-bottom:1px solid rgba(216,167,160,.25); }
+  header h1 { background:linear-gradient(90deg,#D8A7A0,#c4b5fd,#6EE7F9);
+    -webkit-background-clip:text; background-clip:text; }
+  #credit b { color:#D8A7A0; }
+  .noor { background:rgba(255,250,247,.08); backdrop-filter:blur(10px);
+          border:1px solid rgba(216,167,160,.45); border-radius:20px 20px 20px 6px; }
+  .me { background:linear-gradient(135deg,#3B2F5C,#7657E8); border-radius:20px 20px 6px 20px;
+        border:1px solid rgba(196,181,253,.35); }
+  #text { background:rgba(255,250,247,.07); border:1px solid rgba(216,167,160,.35);
+          backdrop-filter:blur(10px); }
+  #text:focus { border-color:#D8A7A0; box-shadow:0 0 0 3px rgba(216,167,160,.18); }
+  #send { background:linear-gradient(135deg,#D8A7A0,#7657E8); }
+  #mic { border-color:rgba(216,167,160,.6); box-shadow:0 0 22px rgba(216,167,160,.35); }
+  #panel { background:rgba(23,17,36,.92); border-color:rgba(216,167,160,.45);
+           backdrop-filter:blur(16px); }
+  #panelTitle { color:#e9c8c2; }
+  .voice-toggle button { background:rgba(255,250,247,.06); border-color:rgba(216,167,160,.3); }
+  .voice-toggle button.active { background:linear-gradient(135deg,#7657E8,#D8A7A0); border-color:transparent; }
+  /* Laptop 3-panel: left mood, right tasks/memory (mobile par chhupe) */
+  #sideLeft, #sideRight { display:none; }
+  @media (min-width: 1024px) {
+    body { display:grid; grid-template-columns:250px 1fr 280px;
+           grid-template-rows:auto 1fr auto auto; }
+    header { grid-column:1 / 4; }
+    #sideLeft { display:flex; flex-direction:column; align-items:center; gap:12px;
+      padding:26px 16px; border-right:1px solid rgba(216,167,160,.18);
+      background:rgba(36,27,47,.35); backdrop-filter:blur(12px); }
+    #sideRight { display:block; padding:20px 16px; overflow-y:auto;
+      border-left:1px solid rgba(216,167,160,.18);
+      background:rgba(36,27,47,.35); backdrop-filter:blur(12px); font-size:13.5px; }
+    #chat { grid-column:2; }
+    #replyBar { grid-column:2; }
+    footer { grid-column:2; }
+    #stage { grid-column:2; }
+    .sideCard { background:rgba(255,250,247,.06); border:1px solid rgba(216,167,160,.3);
+      border-radius:16px; padding:12px 14px; margin-bottom:12px; line-height:1.55; }
+    .sideCard h3 { font-size:12px; letter-spacing:2px; color:#D8A7A0; margin-bottom:8px; }
+  }
 </style>
 </head>
 <body>
@@ -125,7 +171,19 @@
     <div id="panelBody"></div>
   </div>
 </div>
+<aside id="sideLeft">
+  <img src="/static/noor-avatar.webp" alt="Noor" style="width:130px;height:130px;border-radius:50%;object-fit:cover;border:3px solid #D8A7A0;box-shadow:0 0 34px rgba(216,167,160,.55)">
+  <div style="font-size:19px;letter-spacing:3px;font-weight:700">NOOR</div>
+  <div style="font-size:12.5px;color:#a5b4fc">● Online · tumhari apni</div>
+  <div class="sideCard" style="width:100%"><h3>MOOD</h3><div id="sideMood">normal 💗</div></div>
+  <div class="sideCard" style="width:100%"><h3>DEVELOPED BY</h3>Zafarullah Shah</div>
+</aside>
 <div id="chat"></div>
+<aside id="sideRight">
+  <div class="sideCard"><h3>⏰ REMINDERS</h3><div id="sideReminders">koi nahi</div></div>
+  <div class="sideCard"><h3>🗂️ PLAN</h3><div id="sidePlan">koi plan nahi</div></div>
+  <div class="sideCard"><h3>📜 TASK HISTORY</h3><div id="sideHistory">abhi khaali</div></div>
+</aside>
 <div id="replyBar"><span id="replyText"></span><button id="replyCancel">✕</button></div>
 <footer>
   <button id="attach" title="File bhejo">📎</button>
@@ -403,6 +461,20 @@ function checkAlarms(){
   if(changed) saveReminders(list);
 }
 setInterval(checkAlarms, 20000);
+function refreshSides(){
+  try{
+    const r=loadReminders();
+    document.getElementById('sideReminders').innerHTML =
+      r.length ? r.slice(-6).map(x=>'• '+x.text+(x.due?' ('+x.due+')':'')).join('<br>') : 'koi nahi';
+    const plan=JSON.parse(localStorage.getItem('noor_plan_'+myId)||'null');
+    document.getElementById('sidePlan').innerHTML =
+      plan ? ('<b>'+plan.goal+'</b><br>'+plan.steps.map((s,i)=>(i+1)+'. '+s).join('<br>')) : 'koi plan nahi';
+    const h=JSON.parse(localStorage.getItem('noor_history_'+myId)||'[]');
+    document.getElementById('sideHistory').innerHTML =
+      h.length ? h.slice(-8).reverse().map(x=>'• '+x.type+' '+x.detail).join('<br>') : 'abhi khaali';
+  }catch(e){}
+}
+setInterval(refreshSides, 4000); setTimeout(refreshSides, 1500);
 document.addEventListener('click', function askNotif(){
   if(window.Notification && Notification.permission==='default') Notification.requestPermission();
   document.removeEventListener('click', askNotif);

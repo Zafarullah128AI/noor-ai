@@ -302,7 +302,8 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
 GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
 # Pehla model asal awaz; quota (429) khatam ho to backup bolta hai — awaz thodi badal sakti hai
-TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
+# Awaz same rakhne ke liye SIRF ek model — model badle to awaz badal jati hai (Zafar ki shikayat)
+TTS_MODELS = ["gemini-3.8-flash-tts"]
 MOOD_STYLE = {
     "normal": "warm, soft, natural, like a real Pakistani girlfriend chatting casually, small natural pauses and breaths, gentle smile",
     "pyar": "deeply loving and shy, soft breathy voice close to the mic, slow tender pace, slight smile and warmth in every word, like whispering to someone you love",

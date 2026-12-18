@@ -22,7 +22,7 @@ button.off{background:linear-gradient(135deg,#dc2626,#991b1b)}
 <div id="log"></div>
 <button id="btn">📞 Live Call Shuru Karo</button>
 <script>
-let ws=null, micStream=null, audioCtx=null, playCtx=null, nextTime=0, on=false;
+let ws=null, micStream=null, audioCtx=null, playCtx=null, nextTime=0, on=false, sources=[];
 const statusEl=document.getElementById('status'), logEl=document.getElementById('log'), btn=document.getElementById('btn');
 function log(t){ logEl.innerHTML += '<div>'+t+'</div>'; logEl.scrollTop=logEl.scrollHeight; }
 function b64(buf){ let s=''; const b=new Uint8Array(buf); for(let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
@@ -33,6 +33,7 @@ function playPCM(b64data){
   for(let i=0;i<buf.length;i++) f[i]=buf[i]/32768;
   const ab=playCtx.createBuffer(1,f.length,24000); ab.copyToChannel(f,0);
   const src=playCtx.createBufferSource(); src.buffer=ab; src.connect(playCtx.destination);
+  sources.push(src); src.onended=()=>{sources=sources.filter(s=>s!==src);};
   nextTime=Math.max(nextTime,playCtx.currentTime); src.start(nextTime); nextTime+=ab.duration;
   const av=document.getElementById('avatar');
   av.style.transform='scale(1.05)'; setTimeout(()=>av.style.transform='scale(1)',160);
@@ -57,12 +58,14 @@ async function start(){
       if(!on||!ws||ws.readyState!==1) return;
       const f=e.inputBuffer.getChannelData(0), pcm=new Int16Array(f.length);
       for(let i=0;i<f.length;i++) pcm[i]=Math.max(-32768,Math.min(32767,f[i]*32768));
-      ws.send(JSON.stringify({realtimeInput:{mediaChunks:[{mimeType:'audio/pcm;rate=16000',data:b64(pcm.buffer)}]}}));
+      // Gemini 3.x Live purana mediaChunks reject karke socket band kar deta hai (1007) — naya audio field lazmi hai
+      ws.send(JSON.stringify({realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:b64(pcm.buffer)}}}));
     };
   };
   ws.onmessage=async e=>{
-    const msg=JSON.parse(await e.data.text());
+    const msg=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
     const sc=msg.serverContent; if(!sc) return;
+    if(sc.interrupted){ sources.forEach(s=>{try{s.stop();}catch(_){}}); sources=[]; nextTime=0; }
     if(sc.outputTranscription&&sc.outputTranscription.text) log('💗 '+sc.outputTranscription.text);
     if(sc.inputTranscription&&sc.inputTranscription.text) log('Zafar: '+sc.inputTranscription.text);
     const parts=(sc.modelTurn&&sc.modelTurn.parts)||[];

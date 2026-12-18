@@ -169,7 +169,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
             # Client isay apne phone ke localStorage me permanent save/remove karega
             client_action = {"type": atype, "args": aargs}
         if atype == "set_reminder":
-            memory.add_reminder(uid, str(aargs.get("text", "")), str(aargs.get("due", "")))
+            memory.add_reminder(uid, str(aargs.get("text", "")), str(aargs.get("due_iso") or aargs.get("due", "")))
             reply += f" Reminder save kar liya: {aargs.get('text','')}" + (f" ({aargs['due']})" if aargs.get("due") else "") + "."
         elif atype == "list_reminders":
             # Phone wali list asal hai (server /tmp reset ho sakta hai); na ho to server wali
@@ -187,6 +187,18 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
                             for r in (inp.reminders or []) if isinstance(r, dict))
             ok = memory.complete_reminder(uid, str(aargs.get("text", ""))) or ok_client
             reply += " Ho gaya mark kar diya." if ok else " Ye wala reminder mila nahi."
+        elif atype == "daily_briefing":
+            rems = inp.reminders if inp.reminders is not None else memory.list_reminders(uid)
+            rems = [r for r in rems if isinstance(r, dict) and r.get("text")][:10]
+            try:
+                wx = tools.weather("Shaheed Benazirabad")
+            except Exception:
+                wx = ""
+            lines = [tools.current_time()]
+            if wx: lines.append("Weather: " + wx)
+            lines.append("Pending kaam: " + ("; ".join(str(r["text"]) + (f" ({r.get('due','')})" if r.get("due") else "") for r in rems) if rems else "koi nahi"))
+            panel = {"kind": "note", "title": "🌅 Aaj ki briefing", "text": "\n".join(lines)}
+            reply = "Zafar, ye rahi tumhari briefing: " + " | ".join(lines)
         elif atype == "generate_image":
             prompt = str(aargs.get("prompt", text))
             from urllib.parse import quote as _q
@@ -505,3 +517,36 @@ if __name__ == "__main__":
     print("Noor jag rahi hai... http://localhost:8000")
     webbrowser.open("http://localhost:8000")
     uvicorn.run(app, host="127.0.0.1", port=8000)
+
+
+# PC version background kaam: reminder time aaye to Desktop par note + console alarm
+if not os.getenv("VERCEL"):
+    import threading as _th
+    def _reminder_watcher():
+        import time as _t
+        from datetime import datetime as _dt
+        seen = set()
+        while True:
+            _t.sleep(30)
+            try:
+                for r in memory.list_reminders("zafar"):
+                    due = str(r.get("due", ""))
+                    key = (str(r.get("text", "")), due)
+                    if key in seen:
+                        continue
+                    try:
+                        when = _dt.fromisoformat(due)
+                    except Exception:
+                        continue
+                    if when <= _dt.now():
+                        seen.add(key)
+                        print(f"\n⏰ NOOR REMINDER: {r.get('text','')}\n", flush=True)
+                        try:
+                            from pathlib import Path as _P
+                            (_P.home() / "Desktop" / "Noor_Reminder.txt").write_text(
+                                f"⏰ Reminder: {r.get('text','')}\nTime: {due}\n", encoding="utf-8")
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+    _th.Thread(target=_reminder_watcher, daemon=True).start()

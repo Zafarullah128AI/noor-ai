@@ -75,6 +75,9 @@ def run_action(action: dict) -> str:
             return browser_agent.browser_task(
                 str(args.get("url", "")), str(args.get("task", "open")),
                 args.get("fields") or {})
+        if kind == "pc_task":
+            import pc_agent
+            return pc_agent.run_task(str(args.get("task", "")))
         if kind in ("pc_click", "pc_double_click", "pc_right_click", "pc_move",
                     "pc_type", "pc_key", "pc_scroll", "pc_drag"):
             import pc_control

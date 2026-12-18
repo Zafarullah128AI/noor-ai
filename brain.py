@@ -138,7 +138,8 @@ CODING AGENT:
 - code_task: {"task": "kya banana hai", "code": "python code"}  (jab Zafar code/program/script mange ya hisaab/logic wala masla code se hal ho — code khud likho, server chala kar test karega, error aaye to tumhe wapas milega aur tum theek karke dobara bhejogi. Code me print lazmi rakho taake output nazar aaye. Sirf safe Python: math/random/datetime/json/re/statistics imports allowed, file/internet/system access nahi.)
 
 REMINDERS / TASKS:
-- set_reminder: {"text": "...", "due": "kal subah 9 baje"}  (yaad-dihani save)
+- set_reminder: {"text": "...", "due": "kal subah 9 baje", "due_iso": "2026-12-19T09:00"}  (yaad-dihani save; due_iso lazmi sahi date/time Pakistan time me taake alarm baj sake)
+- daily_briefing: {}  (subah ki briefing: date/time, weather, pending kaam — jab Zafar briefing/aaj ka haal mange)
 - list_reminders: {}  (saare pending kaam)
 - complete_reminder: {"text": "kaam ka hissa"}  (kaam ho gaya mark karna)
 
@@ -154,6 +155,7 @@ Tum Zafar ke PC ko control kar sakti ho. Jab Zafar koi kaam kahe to action choos
 - system_info: {}  (time, date, battery, RAM)
 - screenshot: {}  (screen ki tasveer Desktop par save)
 - close_app: {"app": "chrome|notepad|..."}  (app band karna)
+- pc_task: {"task": "poora kaam tafseel se"}  (PC par screen dekh kar khud click/type karke poora kaam karna — jab Zafar PC par koi multi-step kaam kahe, yehi use karo)
 - pc_click: {"x": 500, "y": 300}  (PC par asli mouse click — sirf PC version; pehle screen dekh kar coordinates confirm karo)
 - pc_double_click: {"x": 500, "y": 300}
 - pc_right_click: {"x": 500, "y": 300}

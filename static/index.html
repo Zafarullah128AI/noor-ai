@@ -312,13 +312,45 @@ function applyReminderAction(action){
   if(!action) return;
   let list = loadReminders();
   if(action.type === 'set_reminder' && action.args && action.args.text){
-    list.push({text: String(action.args.text), due: String(action.args.due || '')});
+    list.push({text: String(action.args.text), due: String(action.args.due || ''), due_iso: String(action.args.due_iso || '')});
     saveReminders(list);
   } else if(action.type === 'complete_reminder' && action.args && action.args.text){
     const part = String(action.args.text).toLowerCase();
     saveReminders(list.filter(r => !String(r.text).toLowerCase().includes(part)));
   }
 }
+
+// Alarm reminders: time aaye to awaz + notification (page khula ho to)
+function beepAlarm(){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    [0,0.35,0.7].forEach(t=>{ const o=ctx.createOscillator(), g=ctx.createGain();
+      o.frequency.value=880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.25, ctx.currentTime+t);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+t+0.3);
+      o.start(ctx.currentTime+t); o.stop(ctx.currentTime+t+0.32); });
+  }catch(e){}
+}
+function checkAlarms(){
+  const list = loadReminders(); let changed=false;
+  list.forEach(r=>{
+    if(r.due_iso && !r.fired && new Date(r.due_iso) <= new Date()){
+      r.fired = true; changed=true;
+      beepAlarm();
+      addMsg('⏰ Reminder Zafar: ' + r.text, 'noor');
+      try{ speak('Zafar, reminder hai: ' + r.text); }catch(e){}
+      if(window.Notification && Notification.permission==='granted')
+        new Notification('⏰ Noor Reminder', {body: r.text});
+    }
+  });
+  if(changed) saveReminders(list);
+}
+setInterval(checkAlarms, 20000);
+document.addEventListener('click', function askNotif(){
+  if(window.Notification && Notification.permission==='default') Notification.requestPermission();
+  document.removeEventListener('click', askNotif);
+});
+
 // Browsing panel: YouTube song yahin chalta hai, research links yahin dikhte hain
 const panel = document.getElementById('panel');
 document.getElementById('panelExpand').onclick = () => {

@@ -21,6 +21,14 @@ def _desktop() -> Path:
     return Path.home() / "Desktop"
 
 
+def _undo_log(entry: str):
+    try:
+        with open(Path.home() / "Desktop" / "noor_undo_log.txt", "a", encoding="utf-8") as f:
+            f.write(entry + "\n")
+    except Exception:
+        pass
+
+
 def run_action(action: dict) -> str:
     """Action chalao, result text wapas karo (Noor bol kar batayegi)."""
     kind, args = action.get("type"), action.get("args") or {}
@@ -164,6 +172,16 @@ def run_action(action: dict) -> str:
                 return "Clipboard par abhi: " + pyperclip.paste()[:500]
             except Exception:
                 return "Clipboard parh nahi saki."
+        if kind.startswith("plugin_"):
+            # Plugin system: plugins/ folder me .py file daalo, Noor seekh jayegi
+            import importlib.util
+            name = kind[len("plugin_"):]
+            pf = Path(__file__).parent / "plugins" / (name + ".py")
+            if not pf.is_file():
+                return f"Plugin '{name}' nahi mila. plugins folder me {name}.py rakho."
+            spec = importlib.util.spec_from_file_location(name, pf)
+            mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+            return str(mod.run(args))
         if kind == "lock_pc":
             subprocess.run("rundll32.exe user32.dll,LockWorkStation", shell=True)
             return "PC lock kar diya."

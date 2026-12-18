@@ -169,6 +169,7 @@
   <div class="voice-toggle">
     <button id="vFemale" class="active" onclick="setVoice('female')">♀ Female</button>
     <button id="vMale" onclick="setVoice('male')">♂ Male</button>
+    <button onclick="location.href='/live'" title="Gemini Live voice call">📞 Live</button>
     <button id="resetBtn" title="Memory reset">🗑️ Reset</button>
     
   </div>
@@ -194,6 +195,7 @@
 <aside id="sideRight">
   <div class="sideCard"><h3>⏰ REMINDERS</h3><div id="sideReminders">koi nahi</div></div>
   <div class="sideCard"><h3>🗂️ PLAN</h3><div id="sidePlan">koi plan nahi</div></div>
+  <div class="sideCard"><h3>🧠 MEMORY</h3><div id="sideMemory">khaali</div></div>
   <div class="sideCard"><h3>📜 TASK HISTORY</h3><div id="sideHistory">abhi khaali</div></div>
 </aside>
 <div id="replyBar"><span id="replyText"></span><button id="replyCancel">✕</button></div>
@@ -481,6 +483,9 @@ function refreshSides(){
     const plan=JSON.parse(localStorage.getItem('noor_plan_'+myId)||'null');
     document.getElementById('sidePlan').innerHTML =
       plan ? ('<b>'+plan.goal+'</b><br>'+plan.steps.map((s,i)=>(i+1)+'. '+s).join('<br>')) : 'koi plan nahi';
+    const mem=loadMemories();
+    document.getElementById('sideMemory').innerHTML =
+      mem.length ? mem.slice(-8).map(m=>'• '+m).join('<br>') : 'khaali';
     const h=JSON.parse(localStorage.getItem('noor_history_'+myId)||'[]');
     document.getElementById('sideHistory').innerHTML =
       h.length ? h.slice(-8).reverse().map(x=>'• '+x.type+' '+x.detail).join('<br>') : 'abhi khaali';

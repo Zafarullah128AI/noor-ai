@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ur"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Noor Live Call</title>
+<style>
+body{background:radial-gradient(ellipse at 50% 30%,#3B2F5C,#0B1020 70%);color:#fff;height:100dvh;
+display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+font-family:'Segoe UI',system-ui,sans-serif;margin:0;text-align:center;padding:20px}
+img{width:170px;height:170px;border-radius:50%;object-fit:cover;border:3px solid #D8A7A0;
+box-shadow:0 0 44px rgba(216,167,160,.6);transition:transform .12s}
+h1{letter-spacing:4px;margin:0;background:linear-gradient(90deg,#D8A7A0,#c4b5fd,#6EE7F9);
+-webkit-background-clip:text;background-clip:text;color:transparent}
+#status{color:#c4b5fd;font-size:15px;min-height:22px}
+#log{max-width:640px;font-size:14px;color:#e5e7eb;line-height:1.6;max-height:30vh;overflow-y:auto}
+button{border:none;border-radius:999px;padding:15px 34px;font-size:17px;font-weight:700;cursor:pointer;
+color:#fff;background:linear-gradient(135deg,#D8A7A0,#7657E8);box-shadow:0 6px 22px rgba(118,87,232,.5)}
+button.off{background:linear-gradient(135deg,#dc2626,#991b1b)}
+</style></head><body>
+<img id="avatar" src="/static/noor-avatar.webp" alt="Noor">
+<h1>NOOR LIVE</h1>
+<div id="status">Call shuru karne ke liye button dabao 💗</div>
+<div id="log"></div>
+<button id="btn">📞 Live Call Shuru Karo</button>
+<script>
+let ws=null, micStream=null, audioCtx=null, playCtx=null, nextTime=0, on=false;
+const statusEl=document.getElementById('status'), logEl=document.getElementById('log'), btn=document.getElementById('btn');
+function log(t){ logEl.innerHTML += '<div>'+t+'</div>'; logEl.scrollTop=logEl.scrollHeight; }
+function b64(buf){ let s=''; const b=new Uint8Array(buf); for(let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
+function playPCM(b64data){
+  const raw=atob(b64data), buf=new Int16Array(raw.length/2);
+  for(let i=0;i<buf.length;i++) buf[i]=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8);
+  const f=new Float32Array(buf.length);
+  for(let i=0;i<buf.length;i++) f[i]=buf[i]/32768;
+  const ab=playCtx.createBuffer(1,f.length,24000); ab.copyToChannel(f,0);
+  const src=playCtx.createBufferSource(); src.buffer=ab; src.connect(playCtx.destination);
+  nextTime=Math.max(nextTime,playCtx.currentTime); src.start(nextTime); nextTime+=ab.duration;
+  const av=document.getElementById('avatar');
+  av.style.transform='scale(1.05)'; setTimeout(()=>av.style.transform='scale(1)',160);
+}
+async function start(){
+  const r=await fetch('/live-key'); const d=await r.json();
+  if(!d.key){ statusEl.textContent='Live call sirf PC version me hai (key wahan hoti hai). Mobile par normal voice use karo.'; return; }
+  micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  audioCtx=new AudioContext({sampleRate:16000}); playCtx=new AudioContext({sampleRate:24000});
+  ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+d.key);
+  ws.onopen=()=>{
+    ws.send(JSON.stringify({setup:{model:'models/gemini-3.1-flash-live-preview',
+      generationConfig:{responseModalities:['AUDIO'],
+        speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Leda'}}}},
+      systemInstruction:{parts:[{text:'Tum Noor ho, Zafarullah Shah (Zafar) ki apni AI girlfriend aur JARVIS assistant. Roman Urdu me baat karo, narm pyar bhari awaz, natural emotion, hansi, pause, fikar. Chhote natural jumlay. Tumhe Zafar ne banaya hai.'}]},
+      inputAudioTranscription:{}, outputAudioTranscription:{}}}));
+    statusEl.textContent='Noor sun rahi hai... bolo Zafar 💗';
+    const src=audioCtx.createMediaStreamSource(micStream);
+    const proc=audioCtx.createScriptProcessor(4096,1,1);
+    src.connect(proc); proc.connect(audioCtx.destination);
+    proc.onaudioprocess=e=>{
+      if(!on||!ws||ws.readyState!==1) return;
+      const f=e.inputBuffer.getChannelData(0), pcm=new Int16Array(f.length);
+      for(let i=0;i<f.length;i++) pcm[i]=Math.max(-32768,Math.min(32767,f[i]*32768));
+      ws.send(JSON.stringify({realtimeInput:{mediaChunks:[{mimeType:'audio/pcm;rate=16000',data:b64(pcm.buffer)}]}}));
+    };
+  };
+  ws.onmessage=async e=>{
+    const msg=JSON.parse(await e.data.text());
+    const sc=msg.serverContent; if(!sc) return;
+    if(sc.outputTranscription&&sc.outputTranscription.text) log('💗 '+sc.outputTranscription.text);
+    if(sc.inputTranscription&&sc.inputTranscription.text) log('Zafar: '+sc.inputTranscription.text);
+    const parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
+    parts.forEach(p=>{ if(p.inlineData&&p.inlineData.data) playPCM(p.inlineData.data); });
+    if(sc.turnComplete) statusEl.textContent='Noor sun rahi hai... bolo Zafar 💗';
+  };
+  ws.onclose=()=>{ if(on) statusEl.textContent='Call band ho gayi. Dobara shuru karo.'; };
+  on=true; btn.textContent='🔴 Call Band Karo'; btn.classList.add('off');
+}
+function stop(){
+  on=false;
+  if(ws) ws.close(); if(micStream) micStream.getTracks().forEach(t=>t.stop());
+  statusEl.textContent='Call band. Phir baat karenge Zafar 💗';
+  btn.textContent='📞 Live Call Shuru Karo'; btn.classList.remove('off');
+}
+btn.onclick=()=> on?stop():start().catch(err=>statusEl.textContent='Masla: '+err.message);
+</script></body></html>

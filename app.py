@@ -89,6 +89,20 @@ def service_worker():
         media_type="application/javascript")
 
 
+@app.get("/live")
+def live_page():
+    return FileResponse(Path(__file__).parent / "static" / "live.html",
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/live-key")
+def live_key():
+    # Gemini Live key sirf PC (local) version me — website par kabhi nahi
+    if os.getenv("VERCEL"):
+        return {"key": ""}
+    return {"key": os.getenv("GEMINI_API_KEY", "")}
+
+
 @app.get("/")
 def home():
     # Cache band: phone par hamesha latest Noor khule, purani screen na atke

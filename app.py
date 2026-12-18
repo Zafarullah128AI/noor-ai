@@ -303,7 +303,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
 # Pehla model asal awaz; quota (429) khatam ho to backup bolta hai — awaz thodi badal sakti hai
 # Awaz same rakhne ke liye SIRF ek model — model badle to awaz badal jati hai (Zafar ki shikayat)
-TTS_MODELS = ["gemini-3.8-flash-tts"]
+TTS_MODELS = ["gemini-2.5-flash-preview-tts"]  # 3.8/3.1 quota khatam (429 verified 18 Dec), 2.5 chal raha hai — wahi asal awaz
 MOOD_STYLE = {
     "normal": "warm, soft, natural, like a real Pakistani girlfriend chatting casually, small natural pauses and breaths, gentle smile",
     "pyar": "deeply loving and shy, soft breathy voice close to the mic, slow tender pace, slight smile and warmth in every word, like whispering to someone you love",

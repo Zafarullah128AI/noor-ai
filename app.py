@@ -300,18 +300,18 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
 
 
 # Stonic se zyada calm + lovely awaz: Gemini native TTS (wahi key, free tier)
-GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
+GEMINI_VOICES = {"female": "Leda", "male": "Puck"}  # Leda + emotion style Zafar ne 18 Dec approve kiya  # Callirrhoe = Zafar ki pasand (Stonic ke sab se qareeb), Puck=friendly
 # Pehla model asal awaz; quota (429) khatam ho to backup bolta hai — awaz thodi badal sakti hai
 # Awaz same rakhne ke liye SIRF ek model — model badle to awaz badal jati hai (Zafar ki shikayat)
 TTS_MODELS = ["gemini-2.5-flash-preview-tts"]  # 3.8/3.1 quota khatam (429 verified 18 Dec), 2.5 chal raha hai — wahi asal awaz
 MOOD_STYLE = {
-    "normal": "warm, soft, natural, like a real Pakistani girlfriend chatting casually, small natural pauses and breaths, gentle smile",
-    "pyar": "deeply loving and shy, soft breathy voice close to the mic, slow tender pace, slight smile and warmth in every word, like whispering to someone you love",
-    "khush": "bright, excited, laughing with joy, voice rising with happiness, energetic and sweet",
-    "samjhana": "calm, patient, sweet teacher-girlfriend tone, clear and gentle, encouraging",
-    "naraz": "hurt and a little angry girlfriend, pouting tone, emotional tremble, but love underneath, sighs between sentences",
-    "mazahiya": "playful teasing girlfriend, giggling and laughing softly between words, mischievous, bright and flirty",
-    "fikarmand": "worried, tender, caring, soft anxious voice, like holding his hand, gentle and protective",
+    "normal": "warm soft natural Pakistani girlfriend chatting casually, small breaths and pauses, gentle smile",
+    "pyar": "deeply loving shy girlfriend, soft breathy slow tender voice close to mic, smile in voice, small sigh, like whispering to someone you love",
+    "khush": "bright excited girlfriend laughing with joy, voice rising with happiness, sweet and energetic",
+    "samjhana": "calm patient sweet girlfriend-teacher tone, clear gentle encouraging",
+    "naraz": "hurt pouting girlfriend, emotional tremble and sighs, then softening with love underneath",
+    "mazahiya": "playful teasing girlfriend giggling between words, bright mischievous flirty",
+    "fikarmand": "worried tender caring girlfriend, soft anxious voice, protective and gentle",
 }
 
 
@@ -375,7 +375,7 @@ async def tts(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     # Pehle Gemini emotional voice, fail ho to edge-tts
     audio = await asyncio.to_thread(
         gemini_tts, inp.text,
-        inp.voice_name or GEMINI_VOICES.get(inp.voice, "Callirrhoe"), inp.mood,
+        inp.voice_name or GEMINI_VOICES.get(inp.voice, "Leda"), inp.mood,
         inp.tts_model)
     if audio:
         return StreamingResponse(io.BytesIO(audio), media_type="audio/wav")
@@ -403,7 +403,7 @@ def tts_stream(inp: TTSIn, x_noor_pin: str | None = Header(default=None)):
     import requests as rq
 
     keys = [k for k in (os.getenv("GEMINI_API_KEY_2", ""), os.getenv("GEMINI_API_KEY", "")) if k]  # backup pehle (asal ki quota khatam thi)
-    voice = inp.voice_name or GEMINI_VOICES.get(inp.voice, "Callirrhoe")
+    voice = inp.voice_name or GEMINI_VOICES.get(inp.voice, "Leda")
     style = MOOD_STYLE.get(inp.mood, MOOD_STYLE["normal"])
     prompt = (
         "# AUDIO PROFILE: Noor, a young Pakistani girl\n"

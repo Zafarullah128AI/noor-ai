@@ -184,7 +184,7 @@ def chat(inp: ChatIn, x_noor_pin: str | None = Header(default=None)):
     client_action = None
     if action:
         atype, aargs = action.get("type"), action.get("args") or {}
-        if atype in ("set_reminder", "complete_reminder"):
+        if atype in ("set_reminder", "complete_reminder", "add_expense", "expense_report", "pomodoro", "undo_last", "export_backup", "study_quiz"):
             # Client isay apne phone ke localStorage me permanent save/remove karega
             client_action = {"type": atype, "args": aargs}
         if atype == "set_reminder":

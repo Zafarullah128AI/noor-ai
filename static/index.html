@@ -347,6 +347,36 @@ function handlePlanHistory(action){
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
+
+function handleExtra(action){
+  if(!action) return;
+  const ek='noor_expenses_'+myId;
+  if(action.type==='add_expense'){
+    const list=JSON.parse(localStorage.getItem(ek)||'[]');
+    list.push({amount:Number(action.args.amount||0), item:String(action.args.item||''), t:new Date().toLocaleDateString()});
+    localStorage.setItem(ek, JSON.stringify(list));
+  } else if(action.type==='expense_report'){
+    const list=JSON.parse(localStorage.getItem(ek)||'[]');
+    const total=list.reduce((a,e)=>a+e.amount,0);
+    showPanel({kind:'note', title:'💰 Kharcha Report', text:'Total: Rs '+total+'\n'+list.slice(-20).map(e=>e.t+' — '+e.item+': Rs '+e.amount).join('\n')});
+  } else if(action.type==='pomodoro'){
+    const mins=Number(action.args.minutes||25);
+    addMsg('🍅 Pomodoro shuru: '+mins+' minute parhai, main time par bataungi.', 'noor');
+    setTimeout(()=>{ beepAlarm(); addMsg('🍅 Time pura Zafar! 5 minute break lo.', 'noor'); try{speak('Time pura ho gaya, break lo');}catch(e){} }, mins*60000);
+  } else if(action.type==='undo_last'){
+    const rk='noor_reminders_'+myId;
+    const list=JSON.parse(localStorage.getItem(rk)||'[]');
+    const removed=list.pop();
+    localStorage.setItem(rk, JSON.stringify(list));
+    addMsg(removed ? ('↩️ Undo ho gaya: '+removed.text) : 'Undo karne ko kuch nahi.', 'noor');
+  } else if(action.type==='export_backup'){
+    const data={chat:loadChat(), memories:loadMemories(), reminders:loadReminders()};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='noor_backup.json'; a.click();
+  }
+}
+
 // Alarm reminders: time aaye to awaz + notification (page khula ho to)
 function beepAlarm(){
   try{
@@ -487,7 +517,7 @@ async function send(text){
       body: JSON.stringify({text, voice, user_id: myId, name: myName, reminders: loadReminders(), client_history: loadChat().slice(-21,-1), client_memories: loadMemories()})});
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
-    applyReminderAction(data.action); recordTask(data.action); handlePlanHistory(data.action);
+    applyReminderAction(data.action); recordTask(data.action); handlePlanHistory(data.action); handleExtra(data.action);
     saveMemoryFact(data.remember);
     if(data.panel) showPanel(data.panel);
     else if(working) hidePanel();

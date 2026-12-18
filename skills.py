@@ -143,6 +143,27 @@ def run_action(action: dict) -> str:
             tmp.write_text(code, encoding="utf-8")
             r = subprocess.run(["python", str(tmp)], capture_output=True, text=True, timeout=60)
             return f"Script chali (exit {r.returncode}):\n{(r.stdout or r.stderr)[:3000]}"
+        if kind == "pc_health":
+            import shutil as _sh
+            total, used, free = _sh.disk_usage(Path.home().anchor or "/")
+            return (f"PC Health: Disk free {free//(1024**3)} GB / {total//(1024**3)} GB. "
+                    f"System: {platform.system()} {platform.release()}.")
+        if kind == "find_duplicates":
+            seen, dups = {}, []
+            for root in [Path.home()/d for d in ("Desktop","Documents","Downloads")]:
+                if root.exists():
+                    for f in root.rglob("*"):
+                        if f.is_file():
+                            k=(f.name.lower(), f.stat().st_size)
+                            if k in seen: dups.append(str(f))
+                            else: seen[k]=str(f)
+            return "Duplicate files:\n" + "\n".join(dups[:20]) if dups else "Koi duplicate file nahi mili."
+        if kind == "clipboard_history":
+            try:
+                import pyperclip
+                return "Clipboard par abhi: " + pyperclip.paste()[:500]
+            except Exception:
+                return "Clipboard parh nahi saki."
         if kind == "lock_pc":
             subprocess.run("rundll32.exe user32.dll,LockWorkStation", shell=True)
             return "PC lock kar diya."

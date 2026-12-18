@@ -12,7 +12,14 @@ import requests
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NoorAI/2.0"}
 # Tools jo server par chalte hain (result Noor ko wapas milta hai, phir wo jawab banati hai)
-SERVER_TOOLS = {"web_research", "deep_research", "read_website", "weather", "calculate", "current_time", "analyze_website"}
+SERVER_TOOLS = {"web_research", "deep_research", "read_website", "weather", "calculate", "current_time", "analyze_website", "news_digest", "job_search", "price_compare", "scam_check"}
+_CACHE = {}
+import time as _time
+def _cached(key, fn, ttl=3600):
+    now=_time.time()
+    if key in _CACHE and now-_CACHE[key][0] < ttl:
+        return _CACHE[key][1]
+    val=fn(); _CACHE[key]=(now,val); return val
 
 
 def _clean(text: str) -> str:
@@ -215,6 +222,25 @@ def current_time() -> str:
     return "CURRENT TIME: " + now.strftime("%A, %d %B %Y, %I:%M %p") + " (server time)"
 
 
+def news_digest(topic="Pakistan technology") -> str:
+    return _cached("news:"+topic, lambda: web_research(f"latest news today {topic}"))
+
+def job_search(role="AI internship Pakistan") -> str:
+    return _cached("jobs:"+role, lambda: web_research(f"{role} apply online latest openings"))
+
+def price_compare(item="") -> str:
+    return _cached("price:"+item, lambda: web_research(f"{item} price in Pakistan Daraz OLX compare"))
+
+def scam_check(url="") -> str:
+    import re as _re
+    flags=[]
+    if _re.search(r"(free|prize|winner|lottery|claim|verify.*account|login.*secure)", url, _re.I): flags.append("lalach wala lafz")
+    if _re.search(r"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}", url): flags.append("IP address wala link")
+    if url.count("-")>3: flags.append("bohat zyada dashes")
+    if not url.startswith("https://"): flags.append("https nahi")
+    return ("SCAM CHECK: " + (", ".join(flags) + " — ehtiyat karo, password/OTP mat do." if flags else "koi wazeh nishani nahi, phir bhi OTP/password kabhi mat do."))
+
+
 def run_tool(name: str, args: dict) -> str:
     args = args or {}
     if name == "web_research":
@@ -229,6 +255,14 @@ def run_tool(name: str, args: dict) -> str:
         return calculate(str(args.get("expression", "")))
     if name == "analyze_website":
         return analyze_website(str(args.get("url", "")))
+    if name == "news_digest":
+        return news_digest(str(args.get("topic", "Pakistan technology")))
+    if name == "job_search":
+        return job_search(str(args.get("role", "AI internship Pakistan")))
+    if name == "price_compare":
+        return price_compare(str(args.get("item", "")))
+    if name == "scam_check":
+        return scam_check(str(args.get("url", "")))
     if name == "current_time":
         return current_time()
     return f"Unknown tool: {name}"

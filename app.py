@@ -305,7 +305,7 @@ GEMINI_VOICES = {"female": "Callirrhoe", "male": "Puck"}  # Callirrhoe = Zafar k
 TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
 MOOD_STYLE = {
     "normal": "warm, soft and emotional, like a real girl talking naturally",
-    "pyar": "soft, loving and emotional, full of affection in every word",
+    "pyar": "soft, loving, slightly shy girlfriend voice, warm breath, gentle smile in every word, slow and close",
     "khush": "happy and bright with real excitement and a smile in the voice",
     "samjhana": "calm and patient, explaining sweetly like someone who cares",
     "naraz": "a little annoyed and hurt, emotional, like a girlfriend who is upset but still loves you",
